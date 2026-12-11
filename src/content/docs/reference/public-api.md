@@ -1,0 +1,86 @@
+---
+title: "Public content API"
+description: "The front door exposes a JSON API under /api/public/v1 on SITE_LISTEN_ADDR."
+---
+
+The front door exposes a JSON API under `/api/public/v1` on `SITE_LISTEN_ADDR`. Its content routes are read-only; the one write route is the [not-found beacon](#not-found-beacon). It is public and untokened: do not send a user token to it. The same routes are also available on the API service for the private Astro renderer; visitor traffic should use the front-door address.
+
+## Routes
+
+| Route | Response |
+|---|---|
+| `GET/HEAD /api/public/v1/languages` | `{"data":[...]}` with active languages |
+| `GET/HEAD /api/public/v1/entries?lang=&type=&limit=&cursor=` | Published entries, newest `published_at` first |
+| `GET/HEAD /api/public/v1/entries/:type/:lang/:slug` | One published entry |
+| `GET/HEAD /api/public/v1/terms?lang=&taxonomy=` | `{"data":[...]}` with categories or tags |
+| `GET/HEAD /api/public/v1/terms/:taxonomy/:lang/:slug` | One term |
+| `GET/HEAD /api/public/v1/terms/:taxonomy/:lang/:slug/entries` | Published entries assigned to the term |
+| `GET/HEAD /api/public/v1/menus/:location/:lang` | One public navigation menu tree |
+| `GET/HEAD /api/public/v1/settings` | Verification tags, SEO defaults, the default share image path, site address, maintenance mode, robots.txt override and per-language site settings (empty values omitted) |
+| `GET/HEAD /api/public/v1/search?q=&lang=&limit=` | Published entries matching `q`, best match first |
+
+Entry lists return `{"data":[...],"counts":{"en":12,...},"next_cursor":"..."}`. Term lists return `{"data":[...],"next_cursor":"..."}`. Term archives return `{"data":[...],"term":{...},"translations":[...],"next_cursor":"..."}`; `term.count` is the archive's published-entry total. Pass the opaque `next_cursor` back as `cursor` for the next page; the cursor is URL-safe base64. `limit` defaults to 50 and is clamped to at most 100. `lang` is required for entry and term lists; a missing or unknown language returns 422. Invalid cursors also return 422. Draft, scheduled, private and trashed entries are never returned.
+
+The redirect table is not part of this API. The bundled static build reads it from the private API listener, and the front door returns 404 for `/api/public/v1/redirects`.
+
+Menu locations are free lowercase slugs. The bundled site renders two: `main` in the header and `footer` in the footer, one menu per language. An unknown location returns an empty `items` list; the site then keeps its built-in Home and Blog header links and shows no footer links. Menu edits publish the `site` cache tag, which every rendered page carries.
+
+An entry object has only these fields: `id`, `type`, `lang`, `slug`, `url`, `title`, `body`, `seo`, `published_at`, `updated_at`, `translation_group`, `translations`, and `terms`. URLs are absolute and derive from `SITE_URL`; image `src` values in `body` and `seo.og_image` are absolute as well. Translations contain `lang`, `slug` and `url` for published translations. Embedded terms are compact summaries with `id`, `taxonomy`, `slug`, and `name`; the term routes use the existing public term and counted-term shapes. A term's public `seo` object contains its optional title, description and robots overrides. Archive translations carry `robots`, the translation term's own robots value (empty when unset).
+
+## Search
+
+`GET /api/public/v1/search?q=&lang=` runs PostgreSQL full-text search over published entries in one active language and returns `{"data":[...]}`. Each hit has `type`, `slug`, `title`, `excerpt`, `rank`, an absolute `url` and `published_at` when one is set. Title words rank above body words. The `excerpt` is a plain-text fragment of the body around the match, with no highlight markup; a page that wants highlighting marks the query words itself.
+
+- `q` is required. It is trimmed and limited to 200 characters and 12 words; an empty, longer, NUL-containing or invalid UTF-8 value returns 422, and more than 12 words returns 422 with an error on field `q`. It is parsed with `websearch_to_tsquery`, so `"quoted phrase"`, `or` and a leading `-` work and no input is a syntax error.
+- `lang` is required and must be an active language; otherwise 422.
+- `limit` defaults to 20 and is clamped to at most 50. There is no cursor.
+- Draft, scheduled, private and trashed entries are never returned, and neither are entries whose `seo.robots` contains `noindex`.
+
+Each language searches with the PostgreSQL text-search configuration mapped from its code by the `entry_search_config` SQL function (migration `00017_entry_search.sql`): `en` uses `english`, `de` uses `german`, and so on for every language PostgreSQL ships a stemmer for. Languages without one, such as Hebrew, use `simple`, which matches whole lowercased words without stemming. The `entries.search` column stores the weighted vector and has a GIN index over published rows; changing the mapping for a language needs its entries rewritten (for example `UPDATE entries SET lang = lang WHERE lang = 'xx'`) to refresh their stored vectors.
+
+Search responses are cached at the front door like every other route (see below) and purged on every publish, but they reach clients with `Cache-Control: no-store` instead of the public max-age, so no browser or CDN copy outlives a publish. The API service itself still sends a shareable header, which is what lets the front door store them. The cache key keeps only `q`, `lang` and `limit`: `q` is trimmed, its inner whitespace collapsed and lowercased (text-search configurations lowercase every word, so case never changes the result), `limit` is clamped to 1–50 with 20 as the default, and any other parameter is ignored, so `?q=Hello%20%20World&lang=en&utm_source=x` and `?lang=en&q=hello+world&limit=20` share one entry. Searches have their own slice of the memory cache (a sixteenth of `PAGE_CACHE_MAX_MB`), so a flood of distinct searches only evicts other searches, never pages, resized images or other API responses. A cache miss reaches the database: the active-language lookup every public route makes, then one search query that does a GIN index lookup, ranks every match in the language and builds a headline for at most `limit` rows. The per-IP rate limit below applies as for every other route, and on top of it each client may make at most 30 searches per minute that miss the front-door cache; beyond that a miss returns the same 429 with `RateLimit-Limit: 30`, or the expired copy when one is cached and not yet purged by a publish. Cache hits never spend this budget. The search query runs in its own transaction with `statement_timeout` set to 500 ms; a search that runs past it returns 503 with `Retry-After: 5` and no database detail. 503 rather than 422 because the limit trips on load and data size as much as on the query itself, and because the front door serves a cached copy, when it has one, in place of a 5xx.
+
+Every response carries discovery metadata:
+
+```http
+Link: </api/public/v1/openapi.json>; rel="service-desc"
+```
+
+`GET /api/public/v1/openapi.json` serves the OpenAPI 3.1 description.
+
+## Examples
+
+```sh
+curl 'https://cms.example/api/public/v1/entries?lang=en&type=post&limit=50'
+curl 'https://cms.example/api/public/v1/entries/post/en/hello-world'
+curl 'https://cms.example/api/public/v1/terms?lang=en&taxonomy=category'
+curl 'https://cms.example/api/public/v1/menus/main/en'
+```
+
+Read the next entry page with the cursor returned by the first response:
+
+```sh
+curl 'https://cms.example/api/public/v1/entries?lang=en&type=post&cursor=<next_cursor>'
+```
+
+`HEAD` can replace `GET` on every content route when only headers are needed.
+
+## Caching, CORS and rate limits
+
+Successful GET responses are cached at the front door for 60 seconds and carry:
+
+```http
+Cache-Control: public, max-age=60, stale-while-revalidate=300
+```
+
+Cached responses have strong ETags and answer matching `If-None-Match` requests with 304. Publishing content purges this cache through the same publish-tag purge mechanism as pages; a cache hit does not query the database.
+
+CORS allows anonymous cross-origin reads: `Access-Control-Allow-Origin: *` and `Access-Control-Allow-Methods: GET, HEAD, OPTIONS`, with no credential support. `OPTIONS` returns 204. Other methods return 405. Visitor `Cookie` and `Authorization` headers are stripped before the request is proxied to the API service.
+
+`PUBLIC_API_RATE` is the per-client-IP token bucket rate in requests per minute (default 120). Exceeded requests return 429 with `Retry-After` and `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` headers. The immediate peer address is the client key unless it belongs to a CIDR in `TRUSTED_PROXIES`; only then is the rightmost untrusted address in `X-Forwarded-For` used. Because the default trusted proxy list is empty, clients cannot spoof the header to change their bucket. Setting `PUBLIC_API_RATE=0` disables the public API and makes its routes return 404.
+
+Static rendering mode has no public content API: the same routes return 404 regardless of `PUBLIC_API_RATE`.
+
+## Not-found beacon
+
+`POST /api/public/v1/not-found` is the one write route, and only the front door serves it. A static export built with `NOT_FOUND_BEACON_URL` calls it from its 404 page, so 404s served by another host still reach the not-found log (see [Static mode on other hosts](/guides/hosting/#static-mode-on-other-hosts)). The body is JSON, `{"path":"/old-post/","referrer":"https://example.com/page"}`, at most 1 KiB, sent with any content type; `navigator.sendBeacon` sends it as `text/plain`, so browsers need no CORS preflight. `path` follows the not-found log's rules: it starts with `/`, has at most 200 characters and no control characters, otherwise the response is 400. An accepted beacon returns 204 with no body; the log's write budget and filters still decide whether it is written. Each client may send 10 beacons a minute, keyed like the rate limit above; beyond that it gets 429. The path is recorded only when a GET of it through the front door would be a 404 as well: front-door routes such as `/media/` and `/api/`, redirect sources, files in the static build and pages the renderer serves are never recorded, so a beacon cannot add a row that a plain request could not. In live mode, checking a page the front door has not cached costs one render, as that GET would. `path` must not carry a query or fragment, and the body must be valid UTF-8. It also works in static rendering mode, and returns 404 when `PUBLIC_API_RATE=0`.

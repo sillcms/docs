@@ -1,0 +1,32 @@
+---
+title: Sill documentation
+description: Documentation for Sill, a self-hosted, open-source CMS built as one Go binary and an Astro front end.
+template: splash
+hero:
+  tagline: A self-hosted, open-source CMS in the spirit of WordPress, rebuilt as one Go binary and an Astro front end.
+  actions:
+    - text: Read the introduction
+      link: /start-here/introduction/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/sillcms/sill
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid>
+	<Card title="No rebuilds on publish" icon="rocket">
+		A publish purges only the cache tags it touched. Every other page stays cached.
+	</Card>
+	<Card title="Small attack surface" icon="approve-check">
+		The renderer and the admin API stay private. The front door serves only `GET` and `HEAD`.
+	</Card>
+	<Card title="Languages in the core" icon="translate">
+		Every entry has a language and a translation group, with `hreflang`, sitemaps and RSS per language.
+	</Card>
+	<Card title="Built for agents" icon="puzzle">
+		An MCP server and OAuth 2.1 sign-in let agents work with content under a user's capabilities.
+	</Card>
+</CardGrid>

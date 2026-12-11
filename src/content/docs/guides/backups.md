@@ -1,0 +1,80 @@
+---
+title: "Backups"
+description: "A CMS backup has two parts: a PostgreSQL database dump and the uploaded media files."
+---
+
+A CMS backup has two parts: a PostgreSQL database dump and the uploaded media files. The database contains entries, terms, menus, users, API token hashes, redirects, media metadata, revisions, publish state and River job tables. Uploaded file bytes live outside the database: in `MEDIA_DIR` when `MEDIA_DRIVER=local`, or in the S3-compatible bucket when `MEDIA_DRIVER=s3`.
+
+The scripts use `pg_dump`, `pg_restore` and `psql`. Install PostgreSQL client tools of the same major version as the server or newer. The scripts read database URLs from the environment. Those URLs contain passwords, and the scripts never print them or put them on a command line, where they would be visible in the process list.
+
+## Back up from the admin API
+
+Administrators can take, download, drill and restore backups through the admin API (`/api/v1/admin/backups`, see the [API reference](/reference/api/)). The API server runs `pg_dump` and `pg_restore` itself; the Docker image includes them. Backup files go to `BACKUP_DIR` (`/data/backups` in the image, a `backups` volume in compose), which is never served publicly, and are deleted after `BACKUP_RETENTION`. Set `BACKUP_INTERVAL`, for example `24h`, for scheduled backups.
+
+These backups hold the database only, like the scripts below. A drill restores a backup into a scratch database on the same server, so the database user needs `CREATEDB`; it also checks that every media file the backup lists can still be read. A restore over the live site needs the confirmation phrase from its preview. It turns on maintenance mode, stops writes (API writes answer `503`, other job queues pause, and it waits for running jobs and open transactions), signs everyone out, backs up the current site first and runs in one transaction, so a failed restore leaves the site unchanged. If the server stops mid-restore, the next start or the hourly backup job lifts the write stop and puts maintenance mode back. It refuses a backup whose applied migrations differ from the site's.
+
+When several API servers run, stop all but one before restoring. The server running the restore waits for every write it already accepted, but another server can accept a request just before the restore starts and save it a moment later, and the restore would discard that change. To enforce this, each API server registers a heartbeat before starting workers or HTTP listeners, then refreshes it every 5 seconds. Registration is refused while a restore holds the write fence; a starting server retries every 5 seconds for up to 10 minutes, then exits. Refreshes have a five-second deadline. A failed refresh is retried every second, so a short database outage passes unnoticed, but once 20 seconds have passed since the last successful refresh was sent, the process exits without deleting its row, rather than continuing to accept writes while its heartbeat expires. Restart the server after database access is restored. A clean shutdown deletes the row only after every HTTP server and job has stopped; a timed-out shutdown leaves it to expire. The preview lists every other server whose heartbeat is under 30 seconds old, a restore request answers `409` while there is one, and the restore job checks both before maintenance mode and after raising the write fence, before signing users out or backing up the current site. A server that crashed stops blocking restores 30 seconds after its last heartbeat. When you are sure the other servers take no writes, an administrator can send `"force": true` with the restore to skip this check.
+
+## Run a backup
+
+Export `DATABASE_URL` for the database being backed up. For the compose deployment, derive it from `POSTGRES_PASSWORD` without executing the rest of `.env`:
+
+```sh
+POSTGRES_PASSWORD=$(sed -n 's/^POSTGRES_PASSWORD=//p' .env | tail -n 1)
+export DATABASE_URL="postgres://cms:${POSTGRES_PASSWORD}@127.0.0.1:5442/cms?sslmode=disable"
+```
+
+For another deployment, set `DATABASE_URL` to a reachable PostgreSQL URL instead. When `MEDIA_DRIVER` or `MEDIA_DIR` differ from the defaults, export those settings too; the backup script uses them for its media reminder. Then choose a directory for backup files:
+
+```sh
+mkdir -p backups
+scripts/backup.sh backups
+```
+
+The script writes a compressed custom-format dump named like `cms-backup-20261208T094225Z.dump`.
+
+When `MEDIA_DRIVER` is empty or `local`, the script also writes a `cms-backup-<timestamp>-media.txt` reminder. The database dump does not contain the media files, so back up `MEDIA_DIR` with the same schedule. In the compose deployment the files are in the `media` volume, not in the API container image. With `MEDIA_DRIVER=s3`, use the bucket provider's versioning, replication or backup feature; database restores do not recreate bucket objects.
+
+Back up at least daily and before every upgrade that runs migrations. Choose the exact interval from how much content you can afford to lose. Keep several recent copies, for example seven daily copies and four weekly copies, with at least one copy outside the database host. Restrict access to the files: the dump contains all site content and user data.
+
+## Restore a dump
+
+Restore into an empty database first. Create the database with the database owner's normal tools, then run:
+
+```sh
+export RESTORE_DATABASE_URL='<target-database-url>'
+scripts/restore.sh backups/cms-backup-20261208T094225Z.dump
+```
+
+The restore script refuses a target that already contains tables, views, materialized views, sequences or foreign tables. It also refuses the URL currently in `DATABASE_URL`. Add `--force` only when overwriting that database is intentional:
+
+```sh
+scripts/restore.sh --force backups/cms-backup-20261208T094225Z.dump
+```
+
+With `--force`, `pg_restore` drops objects contained in the dump before recreating them. Objects that exist only in the target are not removed, so an empty scratch database remains the safer restore target. Stop the API before overwriting a live database; writes made during the restore are lost. Start the API after the restore, and its normal startup migration step applies any migrations added after the backup was taken.
+
+Restore the media files or bucket objects that correspond to the same point in time. If the database is restored without matching media files, media rows can point at missing files; if media files are restored without the matching database, objects can exist in storage without a media row.
+
+## Run the restore drill
+
+The drill proves that the dump can be restored, without touching the test database. It backs up `TEST_DATABASE_URL`, creates a scratch database on the same PostgreSQL server, restores into it, compares the table list, compares exact row counts for every table, compares the applied goose migration versions, and drops the scratch database.
+
+Use the per-checkout test database created by `scripts/check.sh`:
+
+```sh
+(unset TEST_DATABASE_URL; scripts/check.sh)
+db="cms_test_$(pwd | cksum | cut -d' ' -f1)"
+export TEST_DATABASE_URL="postgres://cms:cms@localhost:5442/$db?sslmode=disable"
+scripts/restore-drill.sh
+```
+
+A passing drill ends like this:
+
+```text
+restore drill: <count> tables compared; row counts match
+restore drill: goose versions match through <version>
+restore drill: ok
+```
+
+Run the drill after changing backup or restore procedures and on a regular schedule, such as monthly. Investigate any mismatch before relying on the backup schedule; a nonzero exit means the backup or restore failed, or the restored database differs from the source.
