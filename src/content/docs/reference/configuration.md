@@ -26,8 +26,9 @@ Upgrade note: set `SESSION_ENCRYPTION_KEY` before deploying this version, or the
 | `PUBLIC_API_RATE` | `120` | Untokened public API requests allowed per client IP per minute; `0` disables that API |
 | `TOKEN_MAX_LIFETIME` | empty | Maximum API token lifetime (Go duration, at least `1s`, e.g. `720h`). New tokens without an expiry or with a later one get expiry capped to it, and tokens older than it stop authenticating; empty turns it off |
 | `TRUSTED_PROXIES` | empty | Comma-separated proxy CIDRs whose `X-Forwarded-For` values are trusted for public API rate limiting; empty trusts none |
-| `PAGE_CACHE` | `memory` | Page cache driver: `memory` or `off` (`redis` is reserved for later) |
-| `PAGE_CACHE_MAX_MB` | `256` | Memory cache byte bound per instance |
+| `PAGE_CACHE` | `memory` | Page cache driver: `memory`, `redis` or `off`. `redis` shares one cache between API instances |
+| `PAGE_CACHE_MAX_MB` | `256` | Memory cache byte bound per instance; ignored by `redis`, whose `maxmemory` setting bounds it |
+| `PAGE_CACHE_REDIS_URL` | empty | `redis://` or `rediss://` URL of the Redis or Valkey server; required when `PAGE_CACHE=redis` |
 | `PAGE_CACHE_TTL` | `60s` | Fresh lifetime for cached HTML and its `s-maxage` (Go duration, minimum `1s`) |
 | `PUBLISHERS` | `cache` | Comma list of publish drivers: `cache`, `webhook`, `static`, `cdn`; static mode requires `static` |
 | `CDN_PURGE_URL` | empty | Purge endpoint of the CDN in front of the site, an absolute http(s) URL; required when `PUBLISHERS` includes `cdn`. See [Purging a CDN](/guides/caching-and-publishing/#purging-a-cdn) |
@@ -46,6 +47,12 @@ Upgrade note: set `SESSION_ENCRYPTION_KEY` before deploying this version, or the
 | `PASSKEYS_ENABLED` | `false` | Enables passkey registration, sign-in and management. It is off by default until the admin screens ship |
 | `WEBAUTHN_RP_ID` | required when passkeys are enabled | Relying-party ID passkeys are bound to: the effective domain without scheme, port or path, such as `cms.example.com` |
 | `WEBAUTHN_ORIGINS` | required when passkeys are enabled | Comma-separated absolute `http(s)` origins allowed to use passkeys, without credentials, paths, queries or fragments, such as `https://cms.example.com` |
+| `OIDC_ISSUER_URL` | empty (single sign-on off) | Issuer URL of the OpenID Connect provider admins can sign in with, such as `https://accounts.google.com`. Sill reads the provider's discovery document from it on the first sign-in, so any standard provider works |
+| `OIDC_CLIENT_ID` | required with `OIDC_ISSUER_URL` | Client ID of the app registered with the provider |
+| `OIDC_CLIENT_SECRET` | required with `OIDC_ISSUER_URL` | Client secret of that app. Sign-ins started before the secret changes fail and must be started again |
+| `OIDC_PROVIDER_NAME` | `Google` for Google's issuer, otherwise required | Name on the "Sign in with" button and on accounts whose email the provider manages |
+| `OIDC_CALLBACK_URL` | `ADMIN_URL` + `/api/v1/admin/session/oidc/callback` | Redirect URI to register with the provider |
+| `OIDC_RETURN_ORIGINS` | empty | Comma-separated absolute `http(s)` origins, besides `ADMIN_URL`'s, that a sign-in may return to |
 | `SESSION_RETENTION` | `2160h` (90 days) | How long login history is kept before the daily cleanup deletes it; the same job deletes expired sessions and expired OAuth codes, authorization states and tokens (Go duration) |
 | `MAIL_DRIVER` | empty (no email) | How the server sends email: `smtp`, `log` or empty. Empty keeps notifications in the admin only and makes email change requests and admin-sent password resets answer 503. `log` writes every message, body and links included, to the log instead of sending it; it needs `APP_ENV=development` |
 | `MAIL_FROM` | required when `MAIL_DRIVER` is set | Sender address, such as `Sill <noreply@example.com>` |
@@ -79,7 +86,7 @@ Upgrade note: set `SESSION_ENCRYPTION_KEY` before deploying this version, or the
 | `MEDIA_S3_ENDPOINT` | AWS endpoint for the region | S3 API endpoint for `s3`; a bare host uses HTTPS, or use an absolute `http(s)` URL. This is not the public media URL |
 | `MEDIA_S3_REGION` | `us-east-1` | S3 region (`auto` for Cloudflare R2) |
 | `MEDIA_S3_BUCKET` | required for `s3` | S3 bucket name |
-| `MEDIA_S3_PREFIX` | empty | Optional key prefix without leading or trailing slashes |
+| `MEDIA_S3_PREFIX` | empty | Optional key prefix without leading or trailing slashes. Also pass it to the site build with `MEDIA_PUBLIC_URL`, so the image renderer knows the public media base |
 | `MEDIA_S3_ACCESS_KEY_ID` | required for `s3` | S3 access key ID |
 | `MEDIA_S3_SECRET_ACCESS_KEY` | required for `s3` | S3 secret access key; never exposed to the browser or static build |
 | `MEDIA_S3_PATH_STYLE` | `false` | Use path-style bucket addressing, commonly needed for MinIO |
