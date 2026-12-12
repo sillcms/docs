@@ -3,7 +3,7 @@ title: "Caching and publishing"
 description: "How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site."
 ---
 
-How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/df5777b04ad862063d11440016c9c7690bc3fe3d/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
+How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/e1bb73fe3d4a4dd37fc010e4b90825208365bb6a/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
 
 AI crawler access and training reservations are configured separately in [Control AI use of public content](/guides/ai-policy/).
 
@@ -80,7 +80,8 @@ A request that carries the `cms_session` cookie or an `Authorization` header (ev
 whose path the router sends to the preview handler (`/preview/<token>`, matched without regard to
 case or a trailing slash), always gets `Cache-Control: private, no-store`, on every front-door route (`SITE_LISTEN_ADDR`; the admin API and `/mcp` listen elsewhere) and every
 status, including errors Fiber sends before routing, whatever the renderer or the cache set. Its
-response has no `Cache-Tag`, `CDN-Cache-Control`, `Surrogate-Key` or `CDN_TAG_HEADER` header, and the
+response has no `Cache-Tag`, `CDN-Cache-Control`, `Surrogate-Key`, `Surrogate-Control`,
+`Cloudflare-CDN-Cache-Control`, `Edge-Control` or `CDN_TAG_HEADER` header, and the
 front door never stores it in the page cache, so only an anonymous request fills the cache. A
 signed-in editor can still be served a page an anonymous visit cached, because the front door renders
 pages without the visitor's credentials, but no browser or CDN keeps that answer. `CDN_TAG_HEADER`
@@ -258,14 +259,18 @@ a test pins both to the same cases in `web/test/site-paths.json`.
 | `term:<id>` | every page of the term archive, the pages of its published entries and their markdown mirrors, and the language sitemaps |
 | `lang:<lang>` | every published page of the language, its home, blog, term archives and feed |
 | `site` | every URL above for every active language, plus `/robots.txt` and `/sitemap-index.xml` |
+| `media:<id>`, `media-file:<key>` | the file's `/media/` URL and its `/_image/` copy at each of the eight widths, written as the site links them; with `MEDIA_PUBLIC_URL`, also the copies linked by the public object URL, and that URL itself when it is on the site's host |
 
-Media, public API, redirect and `every-publish` tags have no URL form. Public API and redirect
+A `media:<id>` tag finds the file only while the media item exists, so deleting one also publishes
+`media-file:<key>` with the file's storage key. No response carries that tag, and a CDN that purges by
+tag is never sent it. A deploy webhook receives it with the other tags. A `MEDIA_PUBLIC_URL` on
+another host is outside the CDN that purges the site, so its objects are not purged.
+
+Public API, redirect and `every-publish` tags have no URL form. Public API and redirect
 responses stay cached until their `s-maxage` (`PAGE_CACHE_TTL`) runs out. So does the old address
 of a deleted entry, and a deleted term's archive and the entry pages that showed it, because the
 URLs are worked out after the term is gone; a term's old archive address after a slug change is not
-purged either. Media files and `/_image/` variants carry `max-age=31536000` and no `s-maxage`, so
-they may stay in the CDN for up to a year unless `CDN_PURGE_ALL_URL` is set and a publish sends a
-full purge.
+purged either.
 
 A publish can expand to many URLs: every page shows the language's navigation, so publishing or
 unpublishing an entry purges its whole language. When a publish carries the `site` tag, or expands
