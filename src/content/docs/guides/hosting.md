@@ -3,7 +3,7 @@ title: "Hosting"
 description: "Sill is self-hosted: you run it on infrastructure you control, and there is no hosted Sill service."
 ---
 
-Sill is self-hosted: you run it on infrastructure you control, and there is no hosted Sill service. It needs only containers and PostgreSQL. We recommend Railway, a Hetzner server or any Docker host; these are suggestions, not partners or services we run. Expose only the front door publicly. Use [Deploy to Railway](/guides/deploy-railway/) or [Deploy to a plain Docker host](/guides/deploy-docker/) for a step-by-step setup.
+Sill is self-hosted: you run it on infrastructure you control, and there is no hosted Sill service. It needs only containers and PostgreSQL. We recommend Railway, a Hetzner server or any Docker host; these are suggestions, not partners or services we run. Expose only the front door publicly. Use [Deploy to Railway](/guides/deploy-railway/) or [Deploy to a plain Docker host](/guides/deploy-docker/) for a step-by-step setup, and [Server requirements](/guides/server-requirements/) to choose CPU, memory and disk for the services.
 
 ## Static mode
 
