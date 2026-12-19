@@ -57,6 +57,8 @@ The [API reference](/reference/api/) covers updates, drafts, scheduling and revi
 
 Pick a theme with `SITE_THEME` in `.env`. The default, and the fallback, is `starter`.
 
+The AI usage policy defaults come from `SITE_AI_SEARCH`, `SITE_AI_INPUT` and `SITE_AI_TRAIN`. Each must be exactly `yes` or `no`; the API and the site refuse to start on any other value, such as `true`. Settings → Agents can override each one.
+
 | Theme | For |
 | --- | --- |
 | `starter` | A clean blog or small site, and the reference for new themes |
