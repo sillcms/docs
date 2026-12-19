@@ -3,7 +3,7 @@ title: "Caching and publishing"
 description: "How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site."
 ---
 
-How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/fafd53b535afba917216927a55bed6ab36141ff1/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
+How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/82c22e20ca74dab9a5dcac59e48ff0ed6fc954b0/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
 
 AI crawler access and training reservations are configured separately in [Control AI use of public content](/guides/ai-policy/).
 
@@ -110,6 +110,11 @@ hour (at most 100 directories). Verification only affects logs: a verified reque
 the agent host, a bad signature is rate-limited in the log, and neither verification nor a fetch
 failure changes the response, cache key or cache behavior. Crawler permission and training policy
 remain in `robots.txt`; bots receive the same page bytes whether or not they sign.
+
+Administrators see the verified bots of the last 30 days in the Signed bots card under Settings →
+Agents. A bot's name there is the directory host and key id it declared: a valid signature proves the
+request came from whoever holds that key, not who owns the host, so the card labels the names
+unverified.
 
 ## Markdown mirrors
 
