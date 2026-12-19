@@ -5,7 +5,7 @@ description: "Run the whole CMS on one Docker host with the compose app profile:
 
 Run the whole CMS on one Docker host with the compose `app` profile: PostgreSQL, the Go API/front door and the Astro renderer. Put a TLS reverse proxy in front of the front door and keep every other port private.
 
-Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/f5dcf60c410243b279182b8d66c71d7356275bc8/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
+Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/96727b29e0f131a9dab260e96160c2b99710dcbf/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
 
 ## What runs
 
@@ -95,6 +95,8 @@ TRUSTED_PROXIES=172.18.0.1/32
 ```
 
 Replace `172.18.0.1/32` with the gateway or proxy address the CMS container actually sees. Do not trust a broad network only to make rate limiting work. When the variable is empty, `X-Forwarded-For` is ignored and clients behind one proxy share the proxy address for public API rate limiting.
+
+Leave the front door and the `web` renderer out of `TRUSTED_PROXIES`. The API recognises the site's own search requests by a key the front door shares with it in memory, and the front door limits them per visitor, so visitors do not share the API's `PUBLIC_SEARCH_RATE` bucket. With no proxy in front, as in the default compose setup, the front door sees each visitor's own address.
 
 Compose publishes `8080` on the host's interfaces so the reverse proxy can reach it. Docker-published ports bypass ufw and firewalld `INPUT` rules because Docker uses its own iptables chains. When the proxy runs on the same host, bind the front door to loopback in `compose.override.yaml` instead of relying on those firewall rules:
 
