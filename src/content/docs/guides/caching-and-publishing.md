@@ -3,7 +3,7 @@ title: "Caching and publishing"
 description: "How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site."
 ---
 
-How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/d1033db08986f47ff0e0afbfc89cdfeeabe28cfd/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
+How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/fafd53b535afba917216927a55bed6ab36141ff1/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
 
 AI crawler access and training reservations are configured separately in [Control AI use of public content](/guides/ai-policy/).
 
@@ -120,6 +120,9 @@ from that mirror. The front door caches HTML and markdown under their own paths,
 entry tag refreshes both. Entry responses carry `Vary: Accept` and a
 `Link: </path.md>; rel="alternate"; type="text/markdown"` header. Static exports write the same
 `.md` files, and in static build mode the front door picks the `.md` file or the HTML page by the same rule.
+With the `markdown_copies` switch off (see [Switch agent files and structured data](/guides/ai-policy/#switch-agent-files-and-structured-data))
+the mirrors answer `404`, entry pages carry no markdown `Link` or `Vary: Accept`, and a request that
+prefers `text/markdown` gets the HTML page.
 
 ## Agent indexes
 
@@ -128,7 +131,9 @@ their markdown mirror URLs; its summary comes from `SITE_DESCRIPTION` or the hom
 description. `/llms-full.txt` contains every published entry as markdown, default language first, up
 to 5 MB. `/sitemap.md` lists every published entry's mirror URL as a markdown index. All three are
 generated in live and static mode and depend on `site` plus the `list:post:<lang>` and
-`list:page:<lang>` tags of every active language.
+`list:page:<lang>` tags of every active language. Each of these files and `/AGENTS.md` has its own
+switch in the stored agent settings; a file switched off answers `404`, and with markdown copies off
+`/llms.txt` and `/sitemap.md` link the HTML pages instead of the mirrors.
 
 `/AGENTS.md` tells agents that the public site needs no credential, lists active languages and URL
 prefixes, and shows examples for paths the site answers. Those examples are generated from the active
