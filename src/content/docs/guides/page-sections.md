@@ -33,6 +33,30 @@ between sections on the page, Enter selects one and moves focus into the form; E
 Alt (Option) while clicking, or turn off **Edit** in the preview's bar. A user who may not edit the entry gets the
 preview without any of this.
 
+A change inside one section, such as its heading, redraws only that section: the page keeps its scroll position and
+every other section. Moving, adding, deleting, hiding or showing a section, or changing a field outside the body such as
+the title, reloads the preview, as does a redraw that fails.
+
+The **Visual** button in the top bar switches the editor between the form and the visual view; each user's choice is
+remembered in their browser. In Visual the live preview is the page you work on and the form beside it shows only the selected section's
+fields. On a phone those fields open in a sheet from the bottom, which its close button or Escape dismisses. Both views
+share one form, so switching keeps unsaved changes and the selected section.
+
+In Visual, a click on a button or an image on the page opens a small popover beside it with the button's text and link,
+or the image's alternative text. **Save** changes the entry as the same fields in the form do; Escape, **Cancel** or a
+press outside closes it and changes nothing. Focus then goes back to the page. On a phone the popover fills the bottom
+sheet. An image marked decorative takes no alternative text, so a click on it opens no popover.
+
+A collapsed card shows a small drawing of its section, made by the active theme from the entry's unsaved fields. The
+drawings come from `/preview/TOKEN/sample/_draft/KEY/`, where `KEY` is the section's `_key`, under the same rules as the
+picker's samples below. With no live preview open, the editor sends the draft for them only while a card is collapsed.
+A user who may not use the live preview sees the cards without drawings.
+
+**Add section**, from the form or from the page, opens a picker with every section type and every style the active
+theme declares for it, each drawn by the theme from fixed sample text. The samples come from
+`/preview/TOKEN/sample/TYPE/STYLE/`, served only for a live preview token that is still good; without a live preview the
+picker lists the names only.
+
 ## How a section reaches the page
 
 `web/src/components/PortableText.astro` renders a body. When it meets a block whose `_type` starts with `section`, it
@@ -135,9 +159,10 @@ code knows its theme.
 ### Marks for the live preview
 
 In the editor's live preview (a preview token that starts with `lp_`), each `<section>` gets
-`data-sill-section="<the block's _key>"` and `data-sill-type="<the block's _type>"`, and each text element `Section.astro`
+`data-sill-section="<the block's _key>"` and `data-sill-type="<the block's _type>"`, and each text element and image `Section.astro`
 draws gets `data-sill-field` with the field's path inside the section: `label`, `heading`, `cards.1.title`,
-`rows.0.cells.2.text`. A field the editor shows as a multi-line box also gets `data-sill-multiline="true"`. Public pages,
+`rows.0.cells.2.text`. An image gets the path of its alternative text: `image.alt`, `photo.alt`, `cards.1.image.alt`,
+`logos.0.alt`. A field the editor shows as a multi-line box also gets `data-sill-multiline="true"`. Public pages,
 static builds and share links carry none of these attributes.
 
 A style component marks the text it draws with `editable()` from `web/src/lib/editable.ts`. It returns the attributes
@@ -162,6 +187,12 @@ const { block, headingId, styleKey } = Astro.props;
 The preview's edit layer reads these marks. A message naming a field the section does not have (a
 path the editor's form has no field for, or an item past the end) changes nothing: the form keeps its focus and the
 page keeps its selection.
+
+To redraw one section, the edit layer fetches `/preview/<token>/section/<_key>/`, which draws that section of the
+draft with `Section.astro` and the active theme, marks included. It answers only for an `lp_` token whose draft is
+still live, with `Cache-Control: private, no-store`, and 404 for a key the draft has no visible section for. It also
+answers 404 for a section whose `id` would come from its place in the body (no anchor, and a key with no letters, digits,
+`_` or `-`), because a theme that splits the body with `idPrefix` numbers that place differently; the page then reloads.
 
 ## Markdown and structured data
 
