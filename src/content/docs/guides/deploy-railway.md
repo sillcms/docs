@@ -5,7 +5,7 @@ description: "Run the CMS on Railway in live mode with three resources: PostgreS
 
 Run the CMS on Railway in live mode with three resources: PostgreSQL, the Go API/front door, and the Astro renderer. Only the front door gets a public domain.
 
-Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/96727b29e0f131a9dab260e96160c2b99710dcbf/CHANGELOG.md) before you upgrade. This guide deploys the running system; it does not make the admin API public. The admin listener stays on Railway's private network.
+Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/7400752845b56bfe400d8ead20fb3631e508c59e/CHANGELOG.md) before you upgrade. This guide deploys the running system; it does not make the admin API public. The admin listener stays on Railway's private network.
 
 ## What runs
 
@@ -82,7 +82,7 @@ Set these variables on the `web` service before its first build:
 
 Set `PORT=4321` explicitly so Railway and the Astro server agree on the renderer port. Without it, Railway's injected value can differ from the image default while the API service's `RENDER_ORIGIN_URL` expects `4321`. `SITE_URL`, `CMS_MEDIA_URL`, `MEDIA_PUBLIC_URL` and `MEDIA_S3_PREFIX` are declared as `ARG` in `web/Dockerfile`, so Railway passes same-named service variables into the Docker build and bakes the values into the renderer image. Changing one of them needs a web service redeploy, not only a restart. `CMS_API_URL` and the runtime `SITE_*` settings are read when the renderer runs.
 
-Set optional public identity and policy variables such as `SITE_DESCRIPTION`, `SITE_THEME` and the `SITE_AI_*` values on `web`. Set `SITE_NAME` on both `api` and `web`, as for `SITE_NOINDEX` below: the API's site check reads it to count SEO title lengths as served. When you use `SITE_NOINDEX`, set it on both `api` and `web` and restart both after changing it: the API's front door reads it for `/robots.txt`, and the renderer reads it for pages and generated files. Their meanings and defaults are in [Configuration](/reference/configuration/).
+Set optional public identity variables such as `SITE_DESCRIPTION` and `SITE_THEME` on `web`. Set `SITE_NAME` on both `api` and `web`, as for `SITE_NOINDEX` below: the API's site check reads it to count SEO title lengths as served. Set the `SITE_AI_*` values on both services too: the same values keep the admin's defaults and the public pages in agreement. When you use `SITE_NOINDEX`, set it on both `api` and `web` and restart both after changing it: the API's front door reads it for `/robots.txt`, and the renderer reads it for pages and generated files. Their meanings and defaults are in [Configuration](/reference/configuration/).
 
 ## Deploy and expose the front door
 
