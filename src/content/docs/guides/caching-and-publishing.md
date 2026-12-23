@@ -3,7 +3,7 @@ title: "Caching and publishing"
 description: "How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site."
 ---
 
-How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/82c22e20ca74dab9a5dcac59e48ff0ed6fc954b0/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
+How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/f6ad08341e4db75df957f2d5508f82bc3c57af92/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
 
 AI crawler access and training reservations are configured separately in [Control AI use of public content](/guides/ai-policy/).
 
@@ -184,6 +184,16 @@ it; new configurations can omit it.
 
 Failures retry with backoff, drained tags are restored for the retry, every run is logged in
 `deploys`, and the job runs again when new tags arrive while it is working.
+
+### Who a run is credited to
+
+The **Who** column of the Publishing history and the **Started by** row of the Live site card name the
+user whose change started the run, or `System` when there is none. A run that publishes several changes
+names the user who made the newest one.
+
+When an administrator made that change while [viewing the admin as another
+user](/guides/admin/#view-the-admin-as-another-user), both show
+`<user> (by <administrator>, viewing as)`. Deploy hook runs show only the user.
 
 ### Manual cache clear
 
