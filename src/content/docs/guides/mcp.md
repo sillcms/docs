@@ -9,7 +9,7 @@ The endpoint is private. Do not expose the admin API port on the public internet
 
 ## Get a token
 
-Create a user with `sill user create` as shown in the [README](https://github.com/sillcms/sill/blob/17136e8b8b39f855600a3dc36b042a2ddaccd8da/README.md), or create a token for an existing user with `POST /api/v1/admin/tokens`. The plaintext `cms_...` token is shown once.
+Create a user with `sill user create` as shown in the [README](https://github.com/sillcms/sill/blob/f17011a3eb1447cfb2b77178f657b7231ec49789/README.md), or create a token for an existing user with `POST /api/v1/admin/tokens`. The plaintext `cms_...` token is shown once.
 
 Set it in the shell that starts the MCP client:
 
@@ -113,4 +113,4 @@ for (const { id } of posts) {
 await client.close();
 ```
 
-On a published entry `update_entry` saves to the working draft; chain `publish_entry_draft` with the returned `version` to make it live. On a scheduled entry `update_entry`, `set_entry_terms` and `restore_revision` answer `forbidden` unless the token may also publish the entry, because it goes live without another check.
+On a published entry `update_entry` saves to the working draft; chain `publish_entry_draft` with the returned `version` to make it live. On an entry [that goes live later](/reference/api/#entries-that-go-live-later) `update_entry`, `set_entry_terms` and `restore_revision` answer `forbidden` unless the token may also publish the entry. Changing only `translation_status` needs just the right to edit.
