@@ -5,7 +5,7 @@ description: "Run the CMS on Railway in live mode with three resources: PostgreS
 
 Run the CMS on Railway in live mode with three resources: PostgreSQL, the Go API/front door, and the Astro renderer. Only the front door gets a public domain.
 
-Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/7400752845b56bfe400d8ead20fb3631e508c59e/CHANGELOG.md) before you upgrade. This guide deploys the running system; it does not make the admin API public. The admin listener stays on Railway's private network.
+Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/bb66ee10048efa75fd8b4ac385885755bdf3af4e/CHANGELOG.md) before you upgrade. This guide deploys the running system; it does not make the admin API public. The admin listener stays on Railway's private network.
 
 ## What runs
 
@@ -15,7 +15,7 @@ Sill is in early access; check the [changelog](https://github.com/sillcms/sill/b
 | `api` | One Go binary from `api/Dockerfile`: migrations at startup, River jobs, the admin API and internal public content API on `8795`, media, and the public front door on `8080` | Public only on `8080` |
 | `web` | The Astro server-mode renderer from `web/Dockerfile` on `4321` | Private |
 
-A publish queues a River job in PostgreSQL. The job purges cache tags over PostgreSQL LISTEN/NOTIFY, so Railway does not need a build hook, Redis or a CDN purge for normal publishing. Several API replicas can share the same database because every replica hears the purge notification.
+A publish queues a River job in PostgreSQL. The job purges cache tags over PostgreSQL LISTEN/NOTIFY, so Railway does not need a build hook, Redis or a CDN purge for normal publishing. Several API replicas can share the same database because every replica hears the purge notification. Rate limits and the key that exempts the site's own searches are kept per replica, so one replica is the supported shape for search; see [Rate limits](/reference/api/#rate-limits).
 
 Live mode is the mode this guide deploys. `SITE_RENDER_MODE=static` needs the Astro checkout, its dependencies and Bun inside the API process; the included API image does not contain them. The static mode requirements are in [Hosting](/guides/hosting/#static-mode).
 
