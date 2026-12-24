@@ -5,7 +5,7 @@ description: "Run the whole CMS on one Docker host with the compose app profile:
 
 Run the whole CMS on one Docker host with the compose `app` profile: PostgreSQL, the Go API/front door and the Astro renderer. Put a TLS reverse proxy in front of the front door and keep every other port private.
 
-Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/bb66ee10048efa75fd8b4ac385885755bdf3af4e/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
+Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/884b438b8f579d74343e3e62cb28781c951352fa/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
 
 ## What runs
 
@@ -82,7 +82,7 @@ cms.example.com {
 }
 ```
 
-Keep the original `Host` header and the proxy's `X-Forwarded-For` header. Then set `TRUSTED_PROXIES` in `.env` to the proxy's stable client address as a CIDR. When Caddy runs on the same Docker host and proxies to `127.0.0.1:8080`, the container sees the compose network gateway, for example `172.18.0.1`, not the host's public address. After starting the stack, print that gateway with:
+Keep the original `Host` header and the proxy's `X-Forwarded-For` header. The proxy may append the address of the peer that connected to it to the header it received, or send that address as a further `X-Forwarded-For` line; Sill reads all lines in order. Then set `TRUSTED_PROXIES` in `.env` to the proxy's stable client address as a CIDR. When Caddy runs on the same Docker host and proxies to `127.0.0.1:8080`, the container sees the compose network gateway, for example `172.18.0.1`, not the host's public address. After starting the stack, print that gateway with:
 
 ```sh
 docker inspect "$(docker compose --profile app ps -q api)" --format '{{range .NetworkSettings.Networks}}{{printf "%s\n" .Gateway}}{{end}}'

@@ -3,7 +3,7 @@ title: "Caching and publishing"
 description: "How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site."
 ---
 
-How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/e98be49cdd8a1635b21da0abbcc788d999f4b369/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
+How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/884b438b8f579d74343e3e62cb28781c951352fa/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
 
 AI crawler access and training reservations are configured separately in [Control AI use of public content](/guides/ai-policy/).
 
@@ -199,6 +199,17 @@ When an administrator made that change while [viewing the admin as another
 user](/guides/admin/#view-the-admin-as-another-user), both show
 `<user> (by <administrator>, viewing as)`. Deploy hook runs show only the user.
 
+### Who sees the history
+
+Editors and administrators see the Live site card and the Publishing history, and only administrators
+can run a past publish again. Each caller sees only the names they may open elsewhere in the admin:
+
+- Editors do not see the names of deploy hooks. A change to a global or a language shows as **Publish**,
+  without its name, because only administrators open those.
+- An API token sees summaries and the failed page only with every scope they can draw on:
+  `entries:read`, `entries:edit_any`, `terms:manage`, `menus:manage`, `redirects:manage`, `media:upload`
+  and `media:manage_any`. It sees who made a change with `entries:read` or `users:manage`.
+
 ### Manual cache clear
 
 An administrator (`settings:manage`) can clear every cached public page from **Settings > Cache** in
@@ -211,7 +222,10 @@ cleared and by whom.
 An editor can clear single addresses instead, with `POST /api/v1/admin/cache/purge` and
 `{"paths": ["/about", "/blog/hello"]}` (up to 50). The front door files every cached page under a
 `path:<address>` tag as well as its content tags, so the purge records those tags and reaches every
-instance and the CDN the same way an edit does. A trailing slash is ignored, so `/about` also clears
+instance and the CDN the same way an edit does. Each call is its own **Cache purge** row in the
+Publishing history, with the addresses and who cleared them. The row says the clear was recorded; if a batch
+of only address purges then fails, a second row, **Purged single addresses**, shows the failure. When the
+purge shares a batch with a publish, the publish row shows the failure instead. A trailing slash is ignored, so `/about` also clears
 `/about/`, and a page's markdown copy is filed under both its addresses, so purging `/blog/hello` or
 `/blog/hello.md` clears it. A batch of only address tags does not purge the public API or, in static
 mode, the whole CDN, and it runs no static build or deploy hook. This still holds when a server restarts
