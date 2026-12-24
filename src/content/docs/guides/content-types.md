@@ -110,9 +110,10 @@ pattern.
 
 The public API and the site show only the fields a visitor may read: a field marked `AdminOnly()` is left out of the
 public manifest, the public entry's `fields`, the rendered page, its Markdown copy, llms-full.txt and every error text.
-The public manifest is `GET /api/public/v1/content-model`, the same shape as the admin's minus the admin-only fields;
-the site reads it when it renders. When the API starts with a changed model, it publishes the whole site once: cached pages
-are purged and a static site is rebuilt, so none keeps a field that is admin-only now.
+The public manifest is `GET /api/public/v1/content-model`, the same shape as the admin's minus the admin-only fields and
+the `Help` texts, with a `model_hash` of what it shows; the site reads it when it renders. When the API starts with a changed
+model, it publishes the whole site once: cached pages are purged and a static site is rebuilt, so none keeps a field that
+is admin-only now.
 
 Public search finds the entries of a type that has `Search` on and a `URLPattern`. A result links to a page, so a type
 without pages is not searched.
@@ -175,7 +176,7 @@ Every kind also takes these:
 | Option | Meaning |
 | --- | --- |
 | `Label(text)` | Replaces the label made from the key (`starts_on` gives "Starts on") |
-| `Help(text)` | A line of guidance shown with the field |
+| `Help(text)` | A line of guidance shown with the field in the editor. The public API leaves it out |
 | `Required()` | An entry needs a value |
 | `NotTranslatable()` | All translations of an entry share one value. Without it each language has its own |
 | `Searchable()` | The value is part of entry search |
@@ -219,7 +220,7 @@ The API refuses a value its field does not take with `422` and names the field, 
 - **A link** is checked when the entry that has it is saved or published. An entry that changes its type does not change the
   ones that link to it, not even when a release writes them. They keep the link, and their next save
   is refused until it goes to an entry of the right type. So is publishing a working draft or a release with it; publishing
-  an entry that has no working draft changes only its status.
+  an entry that has no working draft changes only its status and does not check its links again.
 - **Defaults** apply when an entry is saved or read without a value. An editor can clear a default; the cleared state is
   stored as `null`.
 - **Reading never checks.** After a declaration changes, an entry still loads with the values it has. The next save that
@@ -238,6 +239,8 @@ The API refuses a value its field does not take with `422` and names the field, 
   An entry in the trash is the one to change only when no translation of its type is outside the trash. When a new
   status, language or type makes an entry that one, its values are copied as after a save, or the change is refused with the
   reason. An entry that changes to a type its translations already have takes their values.
+  When only its working draft has that type, the draft keeps the shared values it was saved with; if a translation changes one
+  meanwhile, publishing the draft asks for the value.
   A release is refused when a pinned entry would go live with another shared value than it was pinned with. This also
   happens when the release itself changes the value on the default-language entry: publish that entry first, then pin the
   translation again.
@@ -292,15 +295,16 @@ to the admin. An editor who had the admin open reloads the page to see it.
   mark on required ones. A value the API refuses shows its message under the field. Autosave waits while a required field is
   empty.
 - **Fields shared by all languages** are read-only on a translation, with a link to the default-language entry.
-- **Media fields** open a picker that lists only files of the types in `AllowedMIMETypes`, images and documents alike. A user
-  without the `media:upload` permission sees whether a file is chosen and cannot change it.
+- **Media fields** open a picker that lists only files of the types in `AllowedMIMETypes`, images and documents alike, the
+  newest 50 first; **Load more** gets the next ones. A user without the `media:upload` permission sees whether a file is
+  chosen and cannot change it.
 - **Reference fields** search the target type by title or slug, without the entries in the trash, and show each match with its
   stage and language, 25 at a time; **Load more** at the end of the matches gets the next ones. The chosen entries are listed
   in their stored order. In a field that takes several, buttons on each one move it up or down.
 - **A link to a deleted entry** shows as "Missing" and stays until the editor removes it. The API refuses every save of an entry
   with such a link, so the editor asks for it to be removed. An entry in the trash is still there: its title shows, with the
   stage Trash.
-- **Admin-only fields** show to everyone who can open the entry in the admin.
+- **Admin-only fields** show to everyone who can open the entry in the admin, with the mark "Not public".
 - **Entry list.** The columns are those of `ListColumns`. Under **View**, an editor can show, hide and move all built-in columns and
   the type's fields, and sort by a field with `Sortable()`. A reference column names the first three entries it links to. The
   choice of columns for a declared type stays in the browser; to keep it on the account, or share it, save a view.
