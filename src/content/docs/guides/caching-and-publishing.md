@@ -3,7 +3,7 @@ title: "Caching and publishing"
 description: "How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site."
 ---
 
-How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/198ad359242ca871621ca9861fd6c5b0a0af5eb4/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
+How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/8ae790706efcf99c034d938959543ecdb63d4631/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
 
 AI crawler access and training reservations are configured separately in [Control AI use of public content](/guides/ai-policy/).
 
@@ -134,7 +134,7 @@ prefers `text/markdown` gets the HTML page.
 `/llms.txt` summarizes the site and links each language's published pages and the newest 50 entries
 of every other type with pages at their markdown mirror URLs; its summary comes from `SITE_DESCRIPTION` or the home page's SEO
 description. `/llms-full.txt` contains every published entry as markdown, default language first, up
-to 5 MB. `/sitemap.md` lists every published entry's mirror URL as a markdown index. All three are
+to 5 MB. `/sitemap.md` lists the mirror URL of every published entry whose type has pages as a markdown index. All three are
 generated in live and static mode and depend on `site` plus the `list:<type>:<lang>` tags of
 every type in every active language. Each of these files and `/AGENTS.md` has its own
 switch in the stored agent settings; a file switched off answers `404`, and with markdown copies off
@@ -324,6 +324,10 @@ A `media:<id>` tag finds the file only while the media item exists, so deleting 
 `media-file:<key>` with the file's storage key. No response carries that tag, and a CDN that purges by
 tag is never sent it. A deploy webhook receives it with the other tags. A `MEDIA_PUBLIC_URL` on
 another host is outside the CDN that purges the site, so its objects are not purged.
+
+The site links an image copy with the file's version (`v`), and the purge lists the versions the file had. The CDN
+stores a request with any other version too, so in this mode it may keep a copy that has a version for one hour
+(`s-maxage=3600`), and then asks the front door again. Browsers keep their year.
 
 Public API, redirect and `every-publish` tags have no URL form. Public API and redirect
 responses stay cached until their `s-maxage` (`PAGE_CACHE_TTL`) runs out. So does the old address
