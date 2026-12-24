@@ -9,7 +9,7 @@ The endpoint is private. Do not expose the admin API port on the public internet
 
 ## Get a token
 
-Create a user with `sill user create` as shown in the [README](https://github.com/sillcms/sill/blob/f17011a3eb1447cfb2b77178f657b7231ec49789/README.md), or create a token for an existing user with `POST /api/v1/admin/tokens`. The plaintext `cms_...` token is shown once.
+Create a user with `sill user create` as shown in the [README](https://github.com/sillcms/sill/blob/e98be49cdd8a1635b21da0abbcc788d999f4b369/README.md), or create a token for an existing user with `POST /api/v1/admin/tokens`. The plaintext `cms_...` token is shown once.
 
 Set it in the shell that starts the MCP client:
 
@@ -42,7 +42,7 @@ Check the registration with `codex mcp list`. Inside Codex, use `/mcp` to inspec
 
 ## Tools and capabilities
 
-Every tool applies the same capability check and entry ownership rule as its admin API route. Entry reads are limited to the caller's own entries unless the caller has `entries:edit_any`; writes use the matching edit, publish or delete ownership rule. Contributors can edit and delete only their own drafts.
+Every tool applies the same capability check and entry ownership rule as its admin API route. Entry reads are limited to the caller's own entries unless the caller has `entries:edit_any`; writes use the matching edit, publish or delete ownership rule. Contributors can edit and delete only their own drafts. Tools that write count against the caller's [`ENTRY_SAVE_RATE`](/reference/configuration/), together with saves in the admin; past it they answer an error that asks to try again in a minute.
 
 | Tool | Capability | Effect |
 | --- | --- | --- |

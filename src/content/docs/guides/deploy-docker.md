@@ -5,7 +5,7 @@ description: "Run the whole CMS on one Docker host with the compose app profile:
 
 Run the whole CMS on one Docker host with the compose `app` profile: PostgreSQL, the Go API/front door and the Astro renderer. Put a TLS reverse proxy in front of the front door and keep every other port private.
 
-Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/96727b29e0f131a9dab260e96160c2b99710dcbf/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
+Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/884b438b8f579d74343e3e62cb28781c951352fa/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
 
 ## What runs
 
@@ -82,7 +82,7 @@ cms.example.com {
 }
 ```
 
-Keep the original `Host` header and the proxy's `X-Forwarded-For` header. Then set `TRUSTED_PROXIES` in `.env` to the proxy's stable client address as a CIDR. When Caddy runs on the same Docker host and proxies to `127.0.0.1:8080`, the container sees the compose network gateway, for example `172.18.0.1`, not the host's public address. After starting the stack, print that gateway with:
+Keep the original `Host` header and the proxy's `X-Forwarded-For` header. The proxy may append the address of the peer that connected to it to the header it received, or send that address as a further `X-Forwarded-For` line; Sill reads all lines in order. Then set `TRUSTED_PROXIES` in `.env` to the proxy's stable client address as a CIDR. When Caddy runs on the same Docker host and proxies to `127.0.0.1:8080`, the container sees the compose network gateway, for example `172.18.0.1`, not the host's public address. After starting the stack, print that gateway with:
 
 ```sh
 docker inspect "$(docker compose --profile app ps -q api)" --format '{{range .NetworkSettings.Networks}}{{printf "%s\n" .Gateway}}{{end}}'
@@ -96,7 +96,7 @@ TRUSTED_PROXIES=172.18.0.1/32
 
 Replace `172.18.0.1/32` with the gateway or proxy address the CMS container actually sees. Do not trust a broad network only to make rate limiting work. When the variable is empty, `X-Forwarded-For` is ignored and clients behind one proxy share the proxy address for public API rate limiting.
 
-Leave the front door and the `web` renderer out of `TRUSTED_PROXIES`. The API recognises the site's own search requests by a key the front door shares with it in memory, and the front door limits them per visitor, so visitors do not share the API's `PUBLIC_SEARCH_RATE` bucket. With no proxy in front, as in the default compose setup, the front door sees each visitor's own address.
+Leave the front door and the `web` renderer out of `TRUSTED_PROXIES`. The API recognises the site's own search requests by a key the front door shares with it in memory, and the front door limits them per visitor, so visitors do not share the API's `PUBLIC_SEARCH_RATE` bucket. This needs one API service: a second replica behind `CMS_API_URL` does not know the key, see [Rate limits](/reference/api/#rate-limits). With no proxy in front, as in the default compose setup, the front door sees each visitor's own address.
 
 Compose publishes `8080` on the host's interfaces so the reverse proxy can reach it. Docker-published ports bypass ufw and firewalld `INPUT` rules because Docker uses its own iptables chains. When the proxy runs on the same host, bind the front door to loopback in `compose.override.yaml` instead of relying on those firewall rules:
 
