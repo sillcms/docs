@@ -25,7 +25,7 @@ Use both in production:
 - **Self-hosted PostgreSQL:** archive WAL to storage off the database host with a tool made for it, such as pgBackRest or WAL-G. The compose file does not set this up: `archive_mode` is off. A `pg_dump` file can't serve as the base backup.
 - **Logical dumps:** keep taking them, and copy them off the database host. They restore into another server or PostgreSQL version, and Sill can drill them.
 
-Recover into a new database server rather than over the old one, stop the API, point `DATABASE_URL` at the recovered server and start the API again. Uploaded media are not in the WAL, so recover `MEDIA_DIR` or the bucket to the same moment.
+Recover into a new database server rather than over the old one. Stop the API first, then recover the database. Uploaded media are not in the WAL, so recover `MEDIA_DIR` or the bucket to the same moment while the API is still stopped; an upload accepted in between would be lost. Then point `DATABASE_URL` at the recovered server and start the API again.
 
 ## Run a backup
 
