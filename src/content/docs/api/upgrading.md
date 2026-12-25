@@ -5,11 +5,12 @@ description: "This change affects self-hosted deployments that call the former t
 
 ## Check before you upgrade
 
-Sill has no tagged release yet, so these notes are for anyone who runs an earlier build of `main`. Each point can stop an existing setup from working. The [changelog](https://github.com/sillcms/sill/blob/3aef098caea913c373b5601265c217f885f7ff83/CHANGELOG.md) lists everything else.
+Sill has no tagged release yet, so these notes are for anyone who runs an earlier build of `main`. Each point can stop an existing setup from working. The [changelog](https://github.com/sillcms/sill/blob/3be2e90479534abaf0668c006ca6ec10a4306349/CHANGELOG.md) lists everything else.
 
 | If you | Before you upgrade |
 | --- | --- |
 | manage users with a scoped or OAuth token | Use a token without scopes, or a signed-in administrator. A scoped token gets `403` when it creates, invites or reactivates a user, changes a role or publishing permission, or changes the sign-in, session, two-step or password policies. It can still list, deactivate and delete users and revoke invites. |
+| reset someone's two-step verification with a token | Do it on the **Users** page. `DELETE /api/v1/admin/users/:id/two-factor` answers `403` to every token, and needs the administrator's own password in the body. It now also works while the person's codes still work, and removes their passkeys. |
 | start WordPress imports with a scoped token | The import no longer creates author accounts. It lists the authors in `account_follow_up`; an import that an administrator starts creates them. |
 | retry create requests with `Idempotency-Key` | A key used before the upgrade answers `422` for the rest of its 24 hours. Check whether the first request created the item before you send it with a new key. |
 | send large requests | A route that takes no file accepts 3 MiB. An entry body can have 2 MiB of JSON, and as much again in the addresses of its links, counted once for every piece of text in a link. Its texts can insert 1,000 globals. The `seo` object can have 64 KiB. A larger stored entry stays published, but can't be saved until it is smaller. |
@@ -28,6 +29,7 @@ Sill has no tagged release yet, so these notes are for anyone who runs an earlie
 | have `PAGE_CACHE_TTL` in the API's environment, as every copy of the older `.env.example` does | Nothing, if you want to keep that one lifetime for every page. Remove the line to get the new [lifetime of each kind of page](/guides/caching-and-publishing/#cache-lifetimes), such as one hour for entries. |
 | save the site settings with a script that sends back what it read | Remove `cache_lifetime_default_seconds` before you send them, as you do with the other read-only fields. `PUT /api/v1/admin/settings` answers `422` to it. |
 | have a CDN that Sill purges by tag, and no `PAGE_CACHE_TTL` | The CDN keeps entry pages for one hour instead of one minute. Purges remove what a publish changes, but not what a new theme or renderer changes: after you deploy one, use **Clear cached pages** in **Publishing**. |
+| have several hundred thousand links in your entries | Upgrade while nobody edits. While migration 154 goes through the links, a save on a server that still runs waits, and after 10 seconds it answers `500`. Nothing saved before is lost, and saving again works. |
 | run several API servers | Each opens up to 20 database connections. Set `pool_max_conns` in `DATABASE_URL` when that is more than the database allows. |
 
 ## Removed `/api/v1/public` and `PUBLIC_TOKEN`
