@@ -5,7 +5,7 @@ description: "Run the whole CMS on one Docker host with the compose app profile:
 
 Run the whole CMS on one Docker host with the compose `app` profile: PostgreSQL, the Go API/front door and the Astro renderer. Put a TLS reverse proxy in front of the front door and keep every other port private.
 
-Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/884b438b8f579d74343e3e62cb28781c951352fa/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
+Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/6f281d16e777bf5e5ad0da6783f5d94b6de96ad6/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
 
 ## What runs
 
@@ -71,6 +71,8 @@ Inspect startup failures with:
 docker compose logs api
 docker compose logs web
 ```
+
+The API stops within 9 seconds of `docker compose stop` or a new `up`, also when PostgreSQL does not answer. Running requests and jobs get 6 of them. That fits Docker's default wait of 10 seconds, so the service sets no `stop_grace_period`; a shorter one can cut off running requests and lose the last minute of page cache counts.
 
 ## Put TLS in front
 

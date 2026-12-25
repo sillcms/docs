@@ -3,7 +3,7 @@ title: "Caching and publishing"
 description: "How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site."
 ---
 
-How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/e7e085296014fa2236fa61a9dcc76b471aaaabbf/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
+How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/6f281d16e777bf5e5ad0da6783f5d94b6de96ad6/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
 
 AI crawler access and training reservations are configured separately in [Control AI use of public content](/guides/ai-policy/).
 
@@ -16,7 +16,7 @@ there. For each request for a page the front door:
    `410` and `451` as those statuses),
 2. answers `405` with `Allow: GET, HEAD` to any method but `GET` and `HEAD`,
 3. sends a path with extra slashes to [the page's one address](#one-address-per-page),
-4. looks up the path in the page cache,
+4. looks up the page in the page cache, under [one spelling of its address](#one-address-per-page),
 5. on a miss, renders it through `RENDER_ORIGIN_URL` (singleflight: concurrent misses render once),
 6. stores only `200 text/html` and `200 text/markdown` responses, plus `200` responses in plain text,
    JSON, RSS or XML that opt in with `X-Cache-Tags`, such as `llms.txt`, the feeds and the
@@ -48,11 +48,30 @@ another address.
 
 ### One address per page
 
+A page is stored once, however its address is spelled. In live mode the front door reads the path of
+every request one way before it looks for a page:
+
+| Spelling | Example | Read as |
+|---|---|---|
+| Escaped letters, digits, `-`, `.`, `_` and `~` | `/%61bout/` | `/about/` |
+| `.` and `..` segments | `/blog/../about/` | `/about/` |
+| Escapes in lower case, or letters sent without an escape | `/%d7%a9/`, `/ש/` | `/%D7%A9/` |
+| Escaped tabs and line breaks | `/about%09/` | `/about/` |
+
+The visitor gets the page at the address they asked for, without a redirect. The cached copy, a purge
+of the address and the not-found log use the one spelling. Other escapes stay, so `/what%3F/` and
+`/a%2Cb/` are pages of their own, and so does a `%` that starts no escape, as in `/50%/`. In static mode
+every path is used as it was sent, so `/about%09/` is a page that is not found.
+
+A path that is escaped twice, so that an escaped percent sign (`%25`) stands before two hex digits, is
+not an address of the site. The front door answers `404` for `/%2561bout/` in live and static mode, also
+when a redirect you manage has that source. The request log shows such a request as
+`/[escaped twice]/`, and the not-found log leaves it out.
+
 A path with repeated slashes, an encoded slash (`%2F`), a backslash or an encoded backslash (`%5C`)
 redirects to the same path with single slashes: `/blog//hello/` and `/blog%2Fhello/` go to
 `/blog/hello/`. The front door keeps no copy of a page under the address with extra slashes. The
-redirect keeps the query and works in live and static mode. Other encoded characters stay as they are,
-so `/what%3F/` is a page of its own.
+redirect keeps the query and works in live and static mode.
 
 A redirect you manage for such a path wins, because managed redirects are checked first. For the same
 reason the redirect is a `302` with `Cache-Control: no-store`: a browser that remembered it would never
@@ -129,7 +148,10 @@ carries the same date.
 
 The **Metrics** card on Home shows which share of page requests the page cache answered in the last 7
 days, next to the 7 days before. `GET /api/v1/admin/cache/stats` returns the same numbers for any
-period up to 14 days, such as `?hours=24`.
+period up to 14 days, such as `?hours=24`, and with `integrations:read` (editors and administrators)
+also how many hits and misses there were.
+Without it there are no numbers, not even the rate, and Home says that it is available to people who
+can see integrations.
 
 A hit is a page served from the cache, and a miss is one the renderer had to make first. These count
 as neither:
@@ -396,8 +418,10 @@ The site links an image copy with the file's version (`v`), and the purge lists 
 stores a request with any other version too, so in this mode it may keep a copy that has a version for one hour
 (`s-maxage=3600`), and then asks the front door again. Browsers keep their year.
 
-A purge lists a page's address without a query, so in this mode a page asked for with one is sent with
-`Cache-Control: public, max-age=0, must-revalidate`: the CDN asks the front door before it serves that copy again.
+A purge lists a page's address in one spelling and without a query. In this mode a page asked for with
+a query or at [another spelling](#one-address-per-page) is therefore sent with
+`Cache-Control: public, max-age=0, must-revalidate`: the CDN asks the front door before it serves that
+copy again.
 
 Public API, redirect and `every-publish` tags have no URL form. Public API and redirect
 responses stay cached until their `s-maxage` (`PAGE_CACHE_TTL`) runs out. So does the old address
