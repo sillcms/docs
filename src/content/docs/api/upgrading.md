@@ -5,7 +5,7 @@ description: "This change affects self-hosted deployments that call the former t
 
 ## Check before you upgrade
 
-Sill has no tagged release yet, so these notes are for anyone who runs an earlier build of `main`. Each point can stop an existing setup from working. The [changelog](https://github.com/sillcms/sill/blob/32f6d447152cb44f18a58d872c1b09aa30a06d40/CHANGELOG.md) lists everything else.
+Sill has no tagged release yet, so these notes are for anyone who runs an earlier build of `main`. Each point can stop an existing setup from working. The [changelog](https://github.com/sillcms/sill/blob/7d7404923abc31e3cb431ac7d29d5aa03e6fe65d/CHANGELOG.md) lists everything else.
 
 | If you | Before you upgrade |
 | --- | --- |
@@ -15,7 +15,7 @@ Sill has no tagged release yet, so these notes are for anyone who runs an earlie
 | connect an MCP client that sends several calls in one request | Send one call per request. `/mcp` answers `400` to a list. Only protocol version 2025-03-26 has such lists. |
 | retry create requests with `Idempotency-Key` | A key used before the upgrade answers `422` for the rest of its 24 hours. Check whether the first request created the item before you send it with a new key. |
 | send large requests | A route that takes no file accepts 3 MiB. An entry body can have 2 MiB of JSON, and as much again in the addresses of its links, counted once for every piece of text in a link. Its texts can insert 1,000 globals. The `seo` object can have 64 KiB. A larger stored entry stays published, but can't be saved until it is smaller. |
-| read entry texts with MCP `list_entries` | Read an entry whose answer has `body_omitted` true with `get_entry`. `list_entries` includes bodies and custom fields up to 1 MiB in list order; the first entry whose text does not fit, and the entries after it, carry no `body` or `fields`. |
+| read entry texts with MCP `list_entries` | Read an entry whose answer has `body_omitted` true with `get_entry`. `list_entries` counts bodies, `seo` objects, excerpts and custom fields toward 1 MiB in list order; the first entry whose text does not fit, and the entries after it, carry no `body` or `fields`, while `seo` and `excerpt` stay. |
 | scheduled entries with `sill entries import` | Schedule them again in the admin. An entry without a recorded scheduler goes back to draft when it is due. |
 | sign in with OpenID Connect | The issuer needs `https`, unless it runs on the same machine. The token and key addresses of a provider on another host can't be on the server itself. |
 | have a query or a fragment in `SITE_URL` | Remove it, or the API does not start. |
@@ -32,7 +32,7 @@ Sill has no tagged release yet, so these notes are for anyone who runs an earlie
 | save the site settings with a script that sends back what it read | Remove `cache_lifetime_default_seconds` before you send them, as you do with the other read-only fields. `PUT /api/v1/admin/settings` answers `422` to it. |
 | have a CDN that Sill purges by tag, and no `PAGE_CACHE_TTL` | The CDN keeps entry pages for one hour instead of one minute. Purges remove what a publish changes, but not what a new theme or renderer changes: after you deploy one, use **Clear cached pages** in **Publishing**. |
 | have several hundred thousand links in your entries | Upgrade while nobody edits. While migration 154 goes through the links, a save on a server that still runs waits, and after 10 seconds it answers `500`. Nothing saved before is lost, and saving again works. |
-| sign in with your own client | Read `method` in the `202` of `POST /api/v1/admin/session`: with `passkey`, continue with the passkey routes instead of a code, and send `"second_step": true` to `POST /api/v1/admin/session/passkey/finish`, so that a passkey of another account is refused. An administrator who stops counting passkeys as a second step makes that route answer `202` as well. |
+| sign in with your own client | Read `method` in the `202` of `POST /api/v1/admin/session`: with `passkey`, continue with the passkey routes instead of a code, and send `"second_step": true` to `POST /api/v1/admin/session/passkey/finish`, so that a passkey of another account is refused. When `setup_required` is also true, first add the passkey with `POST /api/v1/admin/security/passkeys/register/begin` and `register/finish`, then continue the same way. An administrator who stops counting passkeys as a second step makes `session/passkey/finish` answer `202` as well. |
 | require two-step sign-in and have people with only a passkey | Nothing. When their days are over, sign-in now asks for that passkey after the password. Before, it told them to set up an authenticator app. |
 | run several API servers | Each opens up to 20 database connections. Set `pool_max_conns` in `DATABASE_URL` when that is more than the database allows. |
 
