@@ -3,31 +3,66 @@ title: "Caching and publishing"
 description: "How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site."
 ---
 
-How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/8ae790706efcf99c034d938959543ecdb63d4631/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
+How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/e7e085296014fa2236fa61a9dcc76b471aaaabbf/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
 
 AI crawler access and training reservations are configured separately in [Control AI use of public content](/guides/ai-policy/).
 
 ## Front door and page cache
 
-`SITE_LISTEN_ADDR` serves only public GET/HEAD traffic and asset proxying; no admin API is exposed
-there. For each HTML request the front door:
+`SITE_LISTEN_ADDR` serves the public site, its assets and the public API; no admin API is exposed
+there. For each request for a page the front door:
 
-1. applies an exact managed redirect first (`301`, `302`, `307` as `Location` redirects;
+1. applies a managed redirect first (`301`, `302`, `307` as `Location` redirects;
    `410` and `451` as those statuses),
-2. looks up the path in the page cache,
-3. on a miss, renders it through `RENDER_ORIGIN_URL` (singleflight: concurrent misses render once),
-4. stores only `200 text/html` and `200 text/markdown` responses, plus `200 text/plain` responses
-   that opt in with `X-Cache-Tags`, using the comma-separated tag header and stripping that header before answering,
-5. answers with an `ETag`, `Cache-Control: public, s-maxage=<PAGE_CACHE_TTL>, stale-while-revalidate=600, stale-if-error=<seconds>`,
+2. answers `405` with `Allow: GET, HEAD` to any method but `GET` and `HEAD`,
+3. sends a path with extra slashes to [the page's one address](#one-address-per-page),
+4. looks up the path in the page cache,
+5. on a miss, renders it through `RENDER_ORIGIN_URL` (singleflight: concurrent misses render once),
+6. stores only `200 text/html` and `200 text/markdown` responses, plus `200` responses in plain text,
+   JSON, RSS or XML that opt in with `X-Cache-Tags`, such as `llms.txt`, the feeds and the
+   [sitemaps](#sitemaps). It reads the comma-separated tags from that header and strips the header before answering,
+7. answers with an `ETag`, `Cache-Control: public, s-maxage=<PAGE_CACHE_TTL>, stale-while-revalidate=600, stale-if-error=<seconds>`,
    and `304` for a matching `If-None-Match`. `stale-if-error` is one week (`604800`) for entries
    and their markdown mirrors, and one day (`86400`) for every other page, so a CDN
    in front keeps serving its copy while Sill is down. A CDN can serve a withdrawn page for that
    long if its purge failed or was capped, so in URL mode set `CDN_PURGE_ALL_URL`.
-6. passes origin `404`s through unchanged and records their paths in the not-found log,
-7. never caches error responses, and serves the last expired, unpurged copy when the renderer
+8. passes origin `404`s through unchanged and records their paths in the not-found log,
+9. never caches error responses, and serves the last expired, unpurged copy when the renderer
    errors or times out (otherwise a plain `502`).
 
-Astro's `/_image/` endpoint is the exception: the front door stores successful transformed images in
+A link to a page with a query string, such as `/blog/hello/?utm_source=newsletter`, uses the copy cached
+for `/blog/hello/`. The front door drops the query before it asks the renderer, so a page looks the same
+with any query. A redirect that only adds the trailing slash keeps the query, and scripts in the browser,
+analytics included, still read it from the address bar. Three addresses use their query: the search page,
+which gets only its `q`, `/_image/` (below) and the [public API](/reference/public-api/).
+
+A custom theme therefore can't read the query on the server: `Astro.url.searchParams` is empty on every
+page but the search page. Give each version of a page its own path, or read `location.search` in a script
+under `web/src/scripts/`. A component with Astro's `server:defer` does not work, because Astro sends its
+props in the query.
+
+A custom theme can't receive a form or any other `POST` at a site address either, in live mode or in
+static mode: the front door answers `405` before the renderer sees the request, so an Astro endpoint
+that exports `POST` and Astro actions don't work there. Send the form to a service of your own at
+another address.
+
+### One address per page
+
+A path with repeated slashes, an encoded slash (`%2F`), a backslash or an encoded backslash (`%5C`)
+redirects to the same path with single slashes: `/blog//hello/` and `/blog%2Fhello/` go to
+`/blog/hello/`. The front door keeps no copy of a page under the address with extra slashes. The
+redirect keeps the query and works in live and static mode. Other encoded characters stay as they are,
+so `/what%3F/` is a page of its own.
+
+A redirect you manage for such a path wins, because managed redirects are checked first. For the same
+reason the redirect is a `302` with `Cache-Control: no-store`: a browser that remembered it would never
+ask for the redirect you add later.
+
+With `APP_ENV=development` the front door leaves the paths of the `astro dev` server alone, such as
+`/@fs//app/web/…` and `/src/…`, and passes their query on. In production those paths are like any
+other.
+
+Astro's `/_image/` endpoint is the exception to these storage rules: the front door stores successful transformed images in
 the page store by their full URL, including the query string that identifies the transformation, and
 serves them with `Cache-Control: public, max-age=31536000`. It keeps each one fresh for that same
 year. Replacing a media file's bytes, deleting the item or changing its text purges its images at once. It passes on only the URLs the site's
@@ -89,6 +124,29 @@ cannot be `Cache-Control`.
 Entry pages send `Last-Modified` from the entry's `updated_at` in server mode. In static build mode
 the front door serves files with an `ETag` but no per-entry `Last-Modified`; the sitemap's `lastmod`
 carries the same date.
+
+### Hit rate
+
+The **Metrics** card on Home shows which share of page requests the page cache answered in the last 7
+days, next to the 7 days before. `GET /api/v1/admin/cache/stats` returns the same numbers for any
+period up to 14 days, such as `?hours=24`.
+
+A hit is a page served from the cache, and a miss is one the renderer had to make first. These count
+as neither:
+
+- requests that are never cached: media, stylesheets and other files, redirects, previews, and pages
+  that are not found;
+- an old copy served because the renderer failed;
+- public API requests and resized images;
+- pages that a CDN in front of the site answers itself. Sill never sees those requests, so behind a CDN
+  the rate describes only the rest and is usually lower than what visitors get.
+
+In static mode the front door serves built files without the page cache, so there is nothing to count.
+
+Each server process counts in memory and writes its counts to PostgreSQL once a minute and when it
+shuts down, so serving a page never waits for the database, and a process that is killed loses at most
+the last minute. While the database is down the counts wait in memory and go to the hour it comes back
+in. Hours are kept for 35 days.
 
 ## Web Bot Auth
 
@@ -154,6 +212,15 @@ entries of every type with pages except `page`, absolute URLs and a `lastBuildDa
 language's feed with `<link rel="alternate" type="application/rss+xml">`. Feeds are generated in
 live and static mode; the front door caches them under `list:<type>:<lang>` of each of those types, `lang:<lang>` and
 `site`, so publishing, unpublishing or retitling an entry refreshes the feed.
+
+## Sitemaps
+
+Each active language has a sitemap at `/sitemap-<lang>.xml`, and `/sitemap-index.xml` lists them. The
+front door caches both. The index carries `site`; a language sitemap also carries the `list:<type>:<lang>` and
+`lang:<lang>` tags of every active language, because it links translations, and `term:<id>` of every term
+with an archive. Publishing, unpublishing, moving or editing an entry therefore refreshes it, and so
+does switching a language on or off. Publishing an entry again without changing anything visitors see moves
+only its `lastmod`; the cached sitemap shows the new date once its copy expires (`PAGE_CACHE_TTL`).
 
 ## Tag publishing and publishers
 
@@ -317,7 +384,7 @@ a test pins both to the same cases in `web/test/site-paths.json`.
 | `list:<type>:<lang>` of another type with pages | every page of the type's list, the RSS feed, the language sitemaps and the agent indexes |
 | `term:<id>` | every page of the term archive, the pages of its published entries and their markdown mirrors, and the language sitemaps |
 | `lang:<lang>` | every published page of the language, its home, blog, term archives and feed |
-| `site` | every URL above for every active language, plus `/robots.txt` and `/sitemap-index.xml` |
+| `site` | every URL above for every active language, plus `/robots.txt`, `/sitemap-index.xml` and the sitemaps of languages that are switched off |
 | `media:<id>`, `media-file:<key>` | the file's `/media/` URL and its `/_image/` copy at each of the eight widths, written as the site links them; with `MEDIA_PUBLIC_URL`, also the copies linked by the public object URL, and that URL itself when it is on the site's host |
 
 A `media:<id>` tag finds the file only while the media item exists, so deleting one also publishes
@@ -328,6 +395,9 @@ another host is outside the CDN that purges the site, so its objects are not pur
 The site links an image copy with the file's version (`v`), and the purge lists the versions the file had. The CDN
 stores a request with any other version too, so in this mode it may keep a copy that has a version for one hour
 (`s-maxage=3600`), and then asks the front door again. Browsers keep their year.
+
+A purge lists a page's address without a query, so in this mode a page asked for with one is sent with
+`Cache-Control: public, max-age=0, must-revalidate`: the CDN asks the front door before it serves that copy again.
 
 Public API, redirect and `every-publish` tags have no URL form. Public API and redirect
 responses stay cached until their `s-maxage` (`PAGE_CACHE_TTL`) runs out. So does the old address
