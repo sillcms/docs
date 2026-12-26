@@ -5,11 +5,12 @@ description: "This change affects self-hosted deployments that call the former t
 
 ## Check before you upgrade
 
-Sill has no tagged release yet, so these notes are for anyone who runs an earlier build of `main`. Each point can stop an existing setup from working. The [changelog](https://github.com/sillcms/sill/blob/7d7404923abc31e3cb431ac7d29d5aa03e6fe65d/CHANGELOG.md) lists everything else.
+Sill has no tagged release yet, so these notes are for anyone who runs an earlier build of `main`. Each point can stop an existing setup from working. The [changelog](https://github.com/sillcms/sill/blob/5cef557521b3cd36111bd52966090fb30c7146d5/CHANGELOG.md) lists everything else.
 
 | If you | Before you upgrade |
 | --- | --- |
 | manage users with a scoped or OAuth token | Use a token without scopes, or a signed-in administrator. A scoped token gets `403` when it creates, invites or reactivates a user, changes a role or publishing permission, or changes the sign-in, session, two-step or password policies. It can still list, deactivate and delete users and revoke invites. |
+| read the `role` of people or invites in a script | Expect other values than the four built-in roles once an administrator makes [custom roles](/reference/api/#custom-roles), and an empty `role` on a used or revoked invite whose role was deleted. `GET /api/v1/admin/users?role=` with a role that doesn't exist now answers `200` with an empty list, not `422`. |
 | reset someone's two-step verification with a token | Do it on the **Users** page. `DELETE /api/v1/admin/users/:id/two-factor` answers `403` to every token, and needs the administrator's own password in the body. It now also works while the person's codes still work, and removes their passkeys. |
 | start WordPress imports with a scoped token | The import no longer creates author accounts. It lists the authors in `account_follow_up`; an import that an administrator starts creates them. |
 | connect an MCP client that sends several calls in one request | Send one call per request. `/mcp` answers `400` to a list. Only protocol version 2025-03-26 has such lists. |

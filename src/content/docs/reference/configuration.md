@@ -67,6 +67,8 @@ Upgrade note: set `SESSION_ENCRYPTION_KEY` before deploying this version, or the
 | `SMTP_TLS` | `starttls` | `starttls` upgrades the connection with STARTTLS (usually port 587) and refuses to send when the server does not offer it, unless `SMTP_HOST` is a loopback address such as `localhost`; `tls` speaks TLS from the start (usually port 465) |
 | `SMTP_USERNAME` | empty | SMTP user name; empty skips authentication |
 | `SMTP_PASSWORD` | empty | SMTP password |
+| `RESEND_WEBHOOK_SECRET` | empty | Signing secret of the Resend webhook that [reports returned mail](/guides/email/#learn-of-returned-mail). It starts with `whsec_`; the server refuses to start with another form. While it is empty, the webhook answers `404` |
+| `MAILGUN_WEBHOOK_SIGNING_KEY` | empty | HTTP webhook signing key of the Mailgun account, for the same reports from Mailgun, at least 16 characters. While it is empty, the webhook answers `404` |
 | `ADMIN_URL` | `http://localhost:5173`; required when `MAIL_DRIVER` is set and `APP_ENV=production` | Absolute `http(s)` URL of the admin app, used for links in email |
 | `WEBHOOK_ALLOW_PRIVATE_ADDRESSES` | `false` | Lets outgoing webhooks use loopback, private, link-local and other non-public addresses, when saving an endpoint and when delivering. For local development only: the server refuses to start when it is `true` and `APP_ENV` is `production` (the default) |
 | `DEPLOY_DEBOUNCE` | `30s` | Quiet period before a batch of content tags publishes |
@@ -97,7 +99,7 @@ Upgrade note: set `SESSION_ENCRYPTION_KEY` before deploying this version, or the
 | `MEDIA_S3_SECRET_ACCESS_KEY` | required for `s3` | S3 secret access key; never exposed to the browser or static build |
 | `MEDIA_S3_PATH_STYLE` | `false` | Use path-style bucket addressing, commonly needed for MinIO |
 | `MEDIA_PUBLIC_URL` | empty | Optional public CDN/custom-domain origin. When set, `/media/` requests redirect there and the Astro build allows resized images from its host |
-| `SITE_THEME` | `starter` | Theme key read by the Astro renderer: `starter` or `business`; unknown values use `starter` |
+| `SITE_THEME` | `starter` | The theme while an administrator has not chosen one in Settings → Theme: `starter`, `business` or `twentytwentyfive`; unknown values use `starter`. See [Themes](/guides/themes/) |
 | `SITE_AI_SEARCH` | `yes` | Allow (`yes`) or block (`no`) AI search and answer crawlers; empty means the default; any other value stops the server-mode renderer at startup (`node start.mjs`) and fails a static build |
 | `SITE_AI_INPUT` | `yes` | Allow (`yes`) or block (`no`) user-triggered AI agents; empty means the default; any other value stops the server-mode renderer at startup (`node start.mjs`) and fails a static build |
 | `SITE_AI_TRAIN` | `no` | Allow (`yes`) or reserve (`no`) use for model training; empty means the default; any other value stops the server-mode renderer at startup (`node start.mjs`) and fails a static build |
