@@ -64,9 +64,9 @@ When a person's days are over, sign-in asks them to set up an authenticator app 
 
 Under **What counts as a second step**, an administrator turns the authenticator app and the passkey on or off. At least one stays on, and both are on until someone changes it.
 
-A person who only has the one you turn off counts as a person without a second step: in the numbers below the roles, in the **Users** filter and at sign-in. If their role needs a second step, they sign in with only their password until the **Days to set it up** are over, counted from when you saved, and then have to set up the other one. If their role doesn't need one, their password alone signs them in from then on. Saving the rules again doesn't start those days again, and a password change or a reset that removes the old one doesn't end them early. Their app or passkey stays on their account and counts again if you turn it back on.
+A person who only has the one you turn off counts as a person without a second step: in the numbers below the roles, in the **Users** filter and at sign-in. If their role needs a second step and they only have an authenticator app, sign-in keeps asking for its code until they have a method that counts. A recovery code does not work in its place, so someone who lost the app needs a reset by an administrator. While the **Days to set it up** run, counted from when you saved, the code lets them in without counting as the second step, and the request to set up the other one stays on screen; after the days, the code leads to that set-up before they get in. A passkey that stops counting still signs in only in place of the password, as below. If their role doesn't need one, their password alone signs them in from then on. Saving the rules again doesn't start those days again, and a password change or a reset that removes the old one doesn't end them early. Their app or passkey stays on their account and counts again if you turn it back on.
 
-When those days are over, a session signed in with that method loses the longer times of [**Keep me signed in**](#stay-signed-in). So does every earlier session from a [trusted browser](#let-people-trust-a-browser), because Sill doesn't record which method the browser was trusted with.
+When those days are over, a session signed in with that method after you turned it off ends. One from before loses the longer times of [**Keep me signed in**](#stay-signed-in). So does every earlier session from a [trusted browser](#let-people-trust-a-browser), because Sill doesn't record which method the browser was trusted with.
 
 - **Authenticator app off:** after the password, sign-in asks for the person's passkey and refuses one that belongs to another account. Recovery codes still work for someone who has them and a passkey.
 - **Passkey off:** a passkey still signs in, but only in place of the password. A person with an authenticator app then enters its code. A person without one has to set it up when their role needs a second step and their days are over.
@@ -77,7 +77,7 @@ You can't turn the authenticator app off on a server without passkeys, or while 
 
 **Let people trust a browser for 30 days** is off until an administrator turns it on. The second step after a password then has a **Don't ask again on this browser for 30 days** checkbox, which is off each time. A person who ticks it signs in on that browser with only their password for the next 30 days. Signing in during that time doesn't make it longer. A person can trust 50 browsers; the next one ends the trust in the oldest.
 
-The trust belongs to one person in one browser. A browser remembers it for the last person who ticked the box in it. Single sign-on asks for the second step every time, also on a trusted browser. So do changes that ask for a password or a code, such as resetting someone's two-step verification.
+The trust belongs to one person in one browser. A browser remembers it for the last person who ticked the box in it. Single sign-on asks for the second step every time, also on a trusted browser. Changing how you sign in asks a session from a trusted browser for the password first and then a code or a passkey: setting up the app or turning it off, new recovery codes, and adding or removing a passkey. Someone who has neither an app nor a passkey enters only the password.
 
 Sill asks for the second step again on all of a person's browsers when:
 
@@ -198,7 +198,7 @@ Every site has four roles: administrator, editor, author and contributor. When n
 
 You can then choose the role on the **People** tab, in an invite, and on the **Security** page. A copy of a role that has to use two-step verification doesn't have to until you choose it there too.
 
-A role you make can't manage users, other people's API tokens, settings, webhooks, deploys, backups, exports or imports. Those stay with administrators.
+A role you make can't manage users, other people's API tokens, settings, webhooks, deploy hooks, backups, exports or imports. Those stay with administrators. With **Rebuild the site** it can republish the site and see the deploy history.
 
 A role that may create and edit its own entries, but lacks **Publish, schedule and trash their own entries**, works like a contributor: its people edit their own drafts and send them for review. **Edit everyone's entries** covers published entries too. The site keeps showing the published version until someone who may publish puts the change live.
 
