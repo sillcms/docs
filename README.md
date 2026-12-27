@@ -17,6 +17,15 @@ bun run check    # astro check
 bun run build    # static site in dist/
 ```
 
+## Put a build online
+
+The site is served by Cloudflare Pages, project `sill-docs`, at <https://sill-docs-4am.pages.dev>. `site` in `astro.config.mjs` holds that address; change it there when the site moves. Merging does not deploy: someone with access to the project builds `main` and uploads `dist/`.
+
+```sh
+bun run build
+bunx wrangler@4.176.1 pages deploy dist --project-name sill-docs --branch main
+```
+
 ## Contribute
 
 1. Open an issue or a pull request against `main`. Every page has an "Edit page" link that opens it on GitHub.
