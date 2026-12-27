@@ -5,7 +5,7 @@ description: "Run the whole CMS on one Docker host with the compose app profile:
 
 Run the whole CMS on one Docker host with the compose `app` profile: PostgreSQL, the Go API/front door and the Astro renderer. Put a TLS reverse proxy in front of the front door and keep every other port private.
 
-Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/6f281d16e777bf5e5ad0da6783f5d94b6de96ad6/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
+Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/1fe5c5dd3affbf91792cf12c6714fc22824b8ac2/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
 
 ## What runs
 
@@ -84,7 +84,7 @@ cms.example.com {
 }
 ```
 
-Keep the original `Host` header and the proxy's `X-Forwarded-For` header. The proxy may append the address of the peer that connected to it to the header it received, or send that address as a further `X-Forwarded-For` line; Sill reads all lines in order. Then set `TRUSTED_PROXIES` in `.env` to the proxy's stable client address as a CIDR. When Caddy runs on the same Docker host and proxies to `127.0.0.1:8080`, the container sees the compose network gateway, for example `172.18.0.1`, not the host's public address. After starting the stack, print that gateway with:
+Keep the original `Host` header and the proxy's `X-Forwarded-For` header. Pass `POST` requests and their bodies for `/_comments/` through unchanged, and do not cache their answers: they are the visitor comment form and already carry `Cache-Control: no-store`. The proxy may append the address of the peer that connected to it to the header it received, or send that address as a further `X-Forwarded-For` line; Sill reads all lines in order. Then set `TRUSTED_PROXIES` in `.env` to the proxy's stable client address as a CIDR. When Caddy runs on the same Docker host and proxies to `127.0.0.1:8080`, the container sees the compose network gateway, for example `172.18.0.1`, not the host's public address. After starting the stack, print that gateway with:
 
 ```sh
 docker inspect "$(docker compose --profile app ps -q api)" --format '{{range .NetworkSettings.Networks}}{{printf "%s\n" .Gateway}}{{end}}'

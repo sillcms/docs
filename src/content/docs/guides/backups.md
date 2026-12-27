@@ -118,6 +118,8 @@ scripts/restore.sh --keep-tokens backups/cms-backup-20261208T094225Z.dump
 
 With `--keep-tokens`, revoke by hand every token and link that ended after the dump was taken; until then it works again.
 
+If comments were deleted by email after the dump was taken, the restore brings them back. Repeat each deletion with `POST /api/v1/admin/comments/delete-by-email` for that address.
+
 When a step fails, the script prints PostgreSQL's error only up to the part that can quote a table row, because a row can hold a password hash or a private entry. The log of the PostgreSQL server has the full error.
 
 The script also clears the shared page cache in Redis, if you use one: the next API server to start purges every page in it. A dump of a backup from the admin lists that backup as still running. The script marks it failed in the restored database, so that the server does not delete its file after `BACKUP_RETENTION`. `pg_restore` alone does none of this, so use the script.
@@ -132,9 +134,9 @@ Copy the media files or bucket objects before you restore an older backup, and k
 
 ### Check the accounts afterwards
 
-The accounts are the ones in the dump, with the email addresses of that time. Anyone can ask for a password reset on the sign-in page, and the mail goes to the address in the database. With **Connect existing accounts by verified email** on, single sign-on finds an account by that address too. So start the API with `MAIL_DRIVER` and `OIDC_ISSUER_URL` empty until you have checked the addresses. Password resets by email then answer `503`, nobody signs in through a provider, and invitations still work as links that you copy. If you have no password, `sill user reset-link` prints a link for your own account.
+The accounts are the ones in the dump, with the email addresses of that time. Anyone can ask for a password reset on the sign-in page, and the mail goes to the address in the database. With **Connect existing accounts by verified email** on, single sign-on finds an account by that address too. So start the API with `MAIL_DRIVER`, `OIDC_ISSUER_URL`, `OIDC_PROVIDERS`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` empty until you have checked the addresses. Password resets by email then answer `503`, nobody signs in through a provider, and invitations still work as links that you copy. If you have no password, `sill user reset-link` prints a link for your own account.
 
-The script cannot know what changed after the dump was taken, so it prints this list. Check it as soon as the API runs, then set both variables again and restart the API:
+The script cannot know what changed after the dump was taken, so it prints this list. Check it as soon as the API runs, then set these variables again and restart the API:
 
 - **Email addresses that were changed:** check these before you turn email on. The old address is back, and a password reset goes to it. Confirm with each person, over a channel you already trust, that they still own the address. If they don't, deactivate the account and invite them at their new address. Someone who used single sign-on accepts that invitation with a password: the deactivated account keeps the link to their provider account, so single sign-on stays refused for them while the old account exists. Deleting it removes the link, but its entries then have no author.
 - **Accounts that were deactivated or deleted:** deactivate them again.
