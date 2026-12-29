@@ -3,7 +3,7 @@ title: "Admin app"
 description: "The admin app in `admin/` is a React app that signs editors in with the `cms_session` cookie and calls `/api/v1/admin`."
 ---
 
-The admin app in `admin/` is a React app that signs editors in with the `cms_session` cookie and calls `/api/v1/admin`. This page covers what an editor sees when the session runs out, a page fails to load, or the admin is redeployed while a tab is open. It also covers staying signed in, login history, sign-in with Google Workspace, the writing brief, outline and focus keyword of the entry editor, the live preview, the daily mail about agents' drafts, how an administrator changes what a mail says, how to make roles, and how an administrator views the admin as another user.
+The admin app in `admin/` is a React app that signs editors in with the `cms_session` cookie and calls `/api/v1/admin`. This page covers what an editor sees when the session runs out, a page fails to load, or the admin is redeployed while a tab is open. It also covers staying signed in, login history, sign-in with Google Workspace, the writing brief, outline and focus keyword of the entry editor, comment moderation, the live preview, the daily mail about agents' drafts, how an administrator changes what a mail says, how to make roles, and how an administrator views the admin as another user.
 
 ## Return to the page after sign-in
 
@@ -36,9 +36,39 @@ An administrator can turn this off with **Allow people to stay signed in** on th
 
 A kept session ends early like any other: at a password change or reset, when the account is deactivated, with **Sign out all other sessions** on the **Sessions** page, or with **Sign out** next to it in the list. Viewing the admin as another user ends when your own session does, and after 30 minutes at the latest. On a kept session the view also ends once the session has been idle for longer than the site policy allows, although you stay signed in.
 
-Removing a passkey or an authenticator ends the other sessions signed in that way, kept or not. The session you remove it from stays open. Sill does not record which passkey signed a session in, so removing one passkey ends the sessions of all of them.
+Removing a passkey or an authenticator ends the other sessions signed in that way, kept or not. The session you remove it from stays open. Sill does not record which passkey signed a session in, so removing one passkey ends the sessions of all of them. You cannot remove a passkey when it is the last way you have to sign in.
+
+## Connect a single sign-on account
+
+**Account security** shows **Connected accounts** when a provider is configured, or while an account of a provider that is no longer configured is still connected. Choose **Connect \<provider\>**, enter your password, and finish at the provider in the same browser. At an OpenID Connect provider, the provider's email must be verified and allowed by the single sign-on rules, but it doesn't have to be your email in Sill. GitHub reads no email address; its username is shown instead.
+
+Connecting never signs anyone in and never changes your email, name or role. It also doesn't make the provider the owner of your email address. You can connect one account at each configured provider. Connecting the same account again changes nothing except that a GitHub username is refreshed. An account that belongs to someone else is refused without saying whose it is.
+
+**Disconnect** asks for your password again. It ends your trust in every browser and your other sessions that single sign-on may have started, and keeps this browser signed in. Sessions a trusted browser started end with that trust. A code or a passkey hides how a session started, so every other session that used one ends too. You can't disconnect the last way you have to sign in: keep a password, a passkey that works here, or an account of any configured provider. When the disconnected provider managed your email address, the address belongs to Sill again. Disconnecting does not block the account: while the single sign-on rules link accounts by verified email, signing in with a provider account that has your Sill email connects it again at the main provider, except for administrators. Changing or resetting your password disconnects every account too, so connect it again afterwards. Both connecting and disconnecting send the account safety email and appear in the audit log.
+
+On **Security**, each single sign-on provider's name has the number of users with an account of that provider beside it.
 
 Sill does not ask the single sign-on provider again while a session is open. When someone leaves, deactivate their account in Sill as well as at the provider, or a session they kept can stay open for up to 90 days.
+
+## Sign in with GitHub
+
+GitHub can be a connected sign-in provider beside the OpenID Connect providers, or the only provider. It signs in only an account already connected on **Account security**: it never creates an account, links one by email, accepts an invite or manages an email address. Sill reads only GitHub's numeric account id and username. The id identifies the account; a renamed username signs in to the same account, while another id under the same username is another account. No email address is read or stored, and the username is what connected accounts and audit rows show.
+
+Register an OAuth app before turning it on:
+
+1. In GitHub, open **Settings → Developer settings → OAuth Apps** and choose **New OAuth App**.
+2. Enter the admin's public address as the homepage URL.
+3. Enter `ADMIN_URL` + `/api/v1/admin/session/oidc/callback/github` as the authorization callback URL, exactly and without a trailing slash. For `ADMIN_URL=https://cms.example.com`, that is `https://cms.example.com/api/v1/admin/session/oidc/callback/github`.
+4. Create the app, copy its client ID and generate a client secret.
+5. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` on the API server and restart it. Both are required together.
+
+The sign-in page gets a **Sign in with GitHub** button. A person who has never connected GitHub first signs in another way, opens **Account security** and chooses **Connect GitHub**. GitHub does not count toward the five providers of `OIDC_PROVIDERS`. An OpenID Connect provider may use the key `github` there while GitHub sign-in is off; setting `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` as well stops startup until that key is renamed.
+
+## Add further single sign-on providers
+
+The provider of `OIDC_ISSUER_URL` is the main one. `OIDC_PROVIDERS` can add up to five further providers, each with its own sign-in button and a **Connect** button on **Account security** until the person connects an account there. GitHub is configured separately and does not count toward the five. Their settings and callback addresses are in [Configuration](/reference/configuration/).
+
+A further provider only signs in an account already connected to it. It never creates an account, links one by verified email, accepts an invite or starts managing an email address. When the same issuer was the main provider before, an account it already managed stays managed until that account disconnects; signing in with the further provider never changes the address. This keeps adding a provider from widening who can enter: the account holder first proves the Sill account and the provider account belong together, and the single sign-on policy's account creation and email linking stay decisions for the main provider alone.
 
 ## Require two-step sign-in
 
@@ -77,7 +107,7 @@ You can't turn the authenticator app off on a server without passkeys, or while 
 
 **Let people trust a browser for 30 days** is off until an administrator turns it on. The second step after a password then has a **Don't ask again on this browser for 30 days** checkbox, which is off each time. A person who ticks it signs in on that browser with only their password for the next 30 days. Signing in during that time doesn't make it longer. A person can trust 50 browsers; the next one ends the trust in the oldest.
 
-The trust belongs to one person in one browser. A browser remembers it for the last person who ticked the box in it. Single sign-on asks for the second step every time, also on a trusted browser. Changing how you sign in asks a session from a trusted browser for the password first and then a code or a passkey: setting up the app or turning it off, new recovery codes, and adding or removing a passkey. Someone who has neither an app nor a passkey enters only the password.
+The trust belongs to one person in one browser. A browser remembers it for the last person who ticked the box in it. Single sign-on asks for the second step every time, also on a trusted browser. Changing how you sign in asks a session from a trusted browser for the password first and then a code or a passkey: setting up the app or turning it off, new recovery codes, adding or removing a passkey, and connecting or disconnecting a single sign-on account. Someone who has neither an app nor a passkey enters only the password.
 
 A session from a trusted browser also confirms it's you once in ten minutes before anything that gives lasting access: a new or rotated API token, allowing an app on the OAuth consent page, a password or email change, deleting the account, downloading a backup, starting a WordPress import, which creates accounts, or an administrator's change to users, invitations, roles, publishing permission, two-step verification, or the sign-in rules. When it is needed, the admin opens **Confirm it's you** over the page; after the proof, it sends what you first tried again. Cancel closes it without changing the form or saving anything. On the OAuth consent page, follow the link to **Account security**, use the same button there, and reload the consent page. **Deny** always works without the proof.
 
@@ -85,6 +115,7 @@ Sill asks for the second step again on all of a person's browsers when:
 
 - their password is changed or reset
 - they set up an authenticator app or turn it off, or remove a passkey, or an administrator resets their two-step verification
+- they disconnect a single sign-on account
 - an administrator saves a role for them or deactivates their account
 - they choose **Sign out all other sessions**, which also ends the trust in the browser they use; without another session, use **Remove all** on **Account security**
 
@@ -161,6 +192,14 @@ The **SEO** tab beside an entry holds two more aids:
 - **Focus keyword**, under **Content analysis**, is the search phrase you write the entry for. The analysis checks where the page uses it. It is saved with the entry, its draft and its revisions, and each language has its own.
 
 The writing brief and the focus keyword stay in the admin: the public site, its API, `llms.txt`, previews, webhooks and Markdown files do not have them.
+
+## Moderate comments
+
+People who may moderate comments see **Comments** beside the entry lists, with the number waiting in **Pending**. The screen separates pending, approved, spam and trash comments and filters them by language, entry or exact email address. Opening a comment shows its full text, writer, address, entry and time, and the first comment when it answers one. Of an entry you may not open, the screen shows only the language. Approve, mark as spam or move to trash one comment or the selected rows of the present page. **Delete everything from this address** first names how many comments that address has in every state and warns that there is no undo.
+
+**Settings → Editorial** turns visitor comments on, chooses the public content types they apply to and lists blocked words, one per line: a comment that contains one goes to spam. While comments are on for a type, a published entry of that type links **Leave a comment**, and each approved first comment links **Reply**. The form works without JavaScript at `/_comments/<entry id>/new`; every stored comment starts in Pending, or in Spam when a spam rule matches, and the thank-you page is the same either way. While comments are on for a type, the entry editor's details have **Close comments** for one entry. Approved comments show below the entry on the public site, oldest first and up to 200, also after comments are turned off or closed for the entry; closing or switching comments off removes the links and the form, not the old comments. A static export shows the comments without the links, because the form needs the front door.
+
+A comment stores the writer's display name, email address, text, entry, the comment it answers, its state and the times it was written and changed. The email address is normalized before it is stored, is shown only in the admin and is never in a public page, public API answer or log line. No visitor IP address is stored with a comment; the form's rate limiter keeps its client keys only in server memory, and request logs never include form fields. Spam and trash are deleted 30 days after entering that state. Pending and approved comments stay until a moderator moves or deletes them, the entry is deleted, or **Delete everything from this address** removes them; backup files keep their copy until `BACKUP_RETENTION` deletes the file.
 
 ## Live preview
 
@@ -250,7 +289,7 @@ The daily cleanup deletes rows older than [`AUDIT_LOG_DAYS`](/reference/configur
 
 Set [`LOG_ARCHIVE_DIR`](/reference/configuration/) to a private directory to keep expired rows as Parquet files before they leave PostgreSQL. The daily job archives `audit_log` rows after `AUDIT_LOG_DAYS`, `login_history` rows after `SESSION_RETENTION`, and `redirect_hit_days` and `not_found_events` rows after their fixed 30-day window. A whole UTC day is archived only when all of it is past retention, and the job runs once a day, so a row can stay in PostgreSQL up to two days longer than when archiving is off.
 
-The files are `<LOG_ARCHIVE_DIR>/<table>/date=YYYY-MM-DD/part-<number>.parquet`, starting at `part-0.parquet`. A run never changes an existing file: when rows for the day are not exactly one of its parts, they go to the next free number. Deleting a user, deleting a redirect or restoring a backup can therefore put a row in two parts of a day, sometimes with different values. Directories are mode `0700` and files `0600`. A `login_history` file has `id`, `user_id`, `email`, `success`, `method` and `created_at`; it never has the IP address, client key or user agent. Timestamps are UTC microsecond timestamps, dates are Parquet dates, UUIDs are text, `impersonated` and `success` are `0` or `1`, and files use zstd compression. [`LOG_ARCHIVE_DAYS`](/reference/configuration/) deletes every part file that many days after it was written, going by the file's modification time; the default `0` keeps files forever, and other files in the directory are left alone.
+The files are `<LOG_ARCHIVE_DIR>/<table>/date=YYYY-MM-DD/part-<number>.parquet`, starting at `part-0.parquet`. A run never changes an existing file: when rows for the day are not exactly one of its parts, they go to the next free number. Deleting a user, deleting a redirect or restoring a backup can therefore put a row in two parts of a day, sometimes with different values. Directories are mode `0700` and files `0600`. A `login_history` file has `id`, `user_id`, `email`, `success`, `method`, `provider_key`, `provider_name` and `created_at`; it never has the IP address, client key or user agent. Timestamps are UTC microsecond timestamps, dates are Parquet dates, UUIDs are text, `impersonated` and `success` are `0` or `1`, and files use zstd compression. [`LOG_ARCHIVE_DAYS`](/reference/configuration/) deletes every part file that many days after it was written, going by the file's modification time; the default `0` keeps files forever, and other files in the directory are left alone.
 
 The server compares a day's rows with its part files byte by byte and never changes or repairs a part. Rows that meet a damaged part, or one written by another version of Sill, go to the next part, so the day can hold them twice. DuckDB stops at a damaged file, so move it away before you query the day.
 

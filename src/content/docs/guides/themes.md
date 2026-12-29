@@ -69,6 +69,21 @@ you go on in another tab. After many changes the oldest previews stop opening; *
 
 A static site has no previews, so there the page says so instead.
 
+## Comments in a theme
+
+An entry template receives the entry's approved comments as `comments` (`{data, more}`) in its props. Render them below the entry text with `web/src/components/EntryComments.astro`:
+
+```astro
+---
+import EntryComments from "../../components/EntryComments.astro";
+const { entry, settings, typeDef, comments } = Astro.props;
+---
+
+{comments && <EntryComments comments={comments.data} more={comments.more} lang={entry.lang} entry={entry} settings={settings} typeDef={typeDef} />}
+```
+
+The component writes the count heading, ordered list and one level of replies, keeps line breaks and marks the block so the static search index leaves it out. In server mode it also links **Leave a comment**, and **Reply** at each first comment, while the entry's type allows comments and the entry is open; a static export shows no links because the form needs the front door. The form addresses are server-owned (`/_comments/<entry id>/new`), so a theme can show or leave out these links through the component but cannot move them. `data` holds only `id`, `parent_id`, `name`, `body` and `created_at`; a theme never receives an email address or moderation state. A custom entry template that does not render `comments` shows no comments.
+
 ## Who can change it
 
 Reading and changing the theme needs `settings:manage`, which only administrators have. The logo is a file in the
