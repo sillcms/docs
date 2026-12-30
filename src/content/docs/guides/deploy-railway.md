@@ -5,7 +5,7 @@ description: "Run the CMS on Railway in live mode with three resources: PostgreS
 
 Run the CMS on Railway in live mode with three resources: PostgreSQL, the Go API/front door, and the Astro renderer. Only the front door gets a public domain.
 
-Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/1fe5c5dd3affbf91792cf12c6714fc22824b8ac2/CHANGELOG.md) before you upgrade. This guide deploys the running system; it does not make the admin API public. The admin listener stays on Railway's private network.
+Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/17c988d0c09c22fee2414836f2f96c9f39fcaffe/CHANGELOG.md) before you upgrade. This guide deploys the running system; it does not make the admin API public. The admin listener stays on Railway's private network.
 
 ## What runs
 
@@ -54,12 +54,13 @@ Set these variables on the `api` service:
 | `APP_ENV` | `production` |
 | `SESSION_ENCRYPTION_KEY` | the random value generated above |
 | `SITE_URL` | the site's final public origin, for example `https://cms.example.com` |
+| `ADMIN_URL` | the admin app's public origin, for example `https://admin.example.com` |
 | `RENDER_ORIGIN_URL` | `http://web.railway.internal:4321` |
 | `PORT` | `8080` |
 
 Upgrade note: set `SESSION_ENCRYPTION_KEY` before deploying this version, or the server will not start.
 
-`DATABASE_URL` is a reference to the database service's private connection variable. Do not use the database's public TCP proxy for the API. `PORT` is not a CMS setting; the Go server still listens on `SITE_LISTEN_ADDR`. Railway uses `PORT` to choose the port its deployment health check probes, so set it to the front-door port `8080`.
+`DATABASE_URL` is a reference to the database service's private connection variable. Do not use the database's public TCP proxy for the API. `PORT` is not a CMS setting; the Go server still listens on `SITE_LISTEN_ADDR`. Railway uses `PORT` to choose the port its deployment health check probes, so set it to the front-door port `8080`. Set `ADMIN_URL` also when `MAIL_DRIVER` is empty: invite and password links point there, including links copied from the admin.
 
 The API uses the defaults `LISTEN_ADDR=:8795`, `SITE_LISTEN_ADDR=:8080`, `PAGE_CACHE=memory` and `PUBLISHERS=cache`. Leave `TRUSTED_PROXIES` empty unless you know stable CIDRs for a proxy you put in front of Railway; the variable accepts CIDRs only and controls which `X-Forwarded-For` hops are trusted for rate limiting. Railway's edge proxies every public request, so untokened public API clients can share the same `PUBLIC_API_RATE` bucket when `TRUSTED_PROXIES` is empty; raise `PUBLIC_API_RATE` when the untokened public API is used, or set it to `0` when it is not. Site search does not share the API's `PUBLIC_SEARCH_RATE` bucket: the front door and the API run in one service and share a key in memory, the renderer passes that key on, and the API skips its per-client search limit for requests that carry it. The front door's own per-visitor search limit still keys on the address it sees, which is Railway's edge while `TRUSTED_PROXIES` is empty. So do the limits of the visitor comment form: all visitors then share 30 form requests in 15 minutes. Never add the renderer service or Railway's private network to `TRUSTED_PROXIES`.
 
