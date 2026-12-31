@@ -3,7 +3,7 @@ title: "Caching and publishing"
 description: "How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site."
 ---
 
-How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/17c988d0c09c22fee2414836f2f96c9f39fcaffe/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
+How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/008df32b6002f0eded41aa4314d76e7f3973f89d/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
 
 AI crawler access and training reservations are configured separately in [Control AI use of public content](/guides/ai-policy/).
 

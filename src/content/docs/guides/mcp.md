@@ -11,7 +11,7 @@ Send one call per request. A request with a list of calls, which only protocol v
 
 ## Get a token
 
-Create a user with `sill user create` as shown in the [README](https://github.com/sillcms/sill/blob/7d7404923abc31e3cb431ac7d29d5aa03e6fe65d/README.md), or create a token for an existing user with `POST /api/v1/admin/tokens`. The plaintext `cms_...` token is shown once.
+Create a user with `sill user create` as shown in the [README](https://github.com/sillcms/sill/blob/008df32b6002f0eded41aa4314d76e7f3973f89d/README.md), or create a token for an existing user with `POST /api/v1/admin/tokens`. The plaintext `cms_...` token is shown once.
 
 Set it in the shell that starts the MCP client:
 

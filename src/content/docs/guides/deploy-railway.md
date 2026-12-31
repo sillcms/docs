@@ -5,7 +5,7 @@ description: "Run the CMS on Railway in live mode with three resources: PostgreS
 
 Run the CMS on Railway in live mode with three resources: PostgreSQL, the Go API/front door, and the Astro renderer. Only the front door gets a public domain.
 
-Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/17c988d0c09c22fee2414836f2f96c9f39fcaffe/CHANGELOG.md) before you upgrade. This guide deploys the running system; it does not make the admin API public. The admin listener stays on Railway's private network.
+Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/008df32b6002f0eded41aa4314d76e7f3973f89d/CHANGELOG.md) before you upgrade. This guide deploys the running system; it does not make the admin API public. The admin listener stays on Railway's private network.
 
 ## What runs
 

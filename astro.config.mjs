@@ -28,6 +28,7 @@ export default defineConfig({
 						{ slug: 'guides/caching-and-publishing' },
 						{ slug: 'guides/content-types' },
 						{ slug: 'guides/deploy-docker' },
+						{ slug: 'guides/one-container' },
 						{ slug: 'guides/deploy-railway' },
 						{ slug: 'guides/publish-to-cloudflare-pages' },
 						{ slug: 'guides/email' },

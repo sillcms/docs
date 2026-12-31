@@ -5,7 +5,7 @@ description: "Run the whole CMS on one Docker host with the compose app profile:
 
 Run the whole CMS on one Docker host with the compose `app` profile: PostgreSQL, the Go API/front door and the Astro renderer. Put a TLS reverse proxy in front of the front door and keep every other port private.
 
-Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/17c988d0c09c22fee2414836f2f96c9f39fcaffe/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
+Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/008df32b6002f0eded41aa4314d76e7f3973f89d/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet. For one small server with PostgreSQL, the admin and static builds in a single container, use [One container](/guides/one-container/) instead.
 
 ## What runs
 
