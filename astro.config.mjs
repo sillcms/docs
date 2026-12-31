@@ -31,6 +31,7 @@ export default defineConfig({
 						{ slug: 'guides/one-container' },
 						{ slug: 'guides/deploy-railway' },
 						{ slug: 'guides/publish-to-cloudflare-pages' },
+						{ slug: 'guides/publish-to-netlify' },
 						{ slug: 'guides/email' },
 						{ slug: 'guides/entries' },
 						{ slug: 'guides/globals' },
