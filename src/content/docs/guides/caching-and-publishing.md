@@ -3,7 +3,7 @@ title: "Caching and publishing"
 description: "How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site."
 ---
 
-How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/008df32b6002f0eded41aa4314d76e7f3973f89d/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
+How the Go front door serves pages in live mode, and how a content change reaches visitors without rebuilding the site. The decision behind this design is [ADR 0001](https://github.com/sillcms/sill/blob/29310ef81b34f124c34ec95a8d021235c5b0118b/docs/adr/0001-host-agnostic-rendering-and-cache.md); static build mode is covered in [Hosting](/guides/hosting/#static-mode).
 
 AI crawler access and training reservations are configured separately in [Control AI use of public content](/guides/ai-policy/).
 
@@ -293,6 +293,11 @@ When it is over, the worker atomically drains all pending tags and runs every dr
   `STATIC_OUTPUT_DIR/current` after a successful build. It ignores individual tags because every
   publish rebuilds everything. `SITE_RENDER_MODE=static` requires this driver.
 - `cdn`: asks a CDN in front of the front door to purge the same tags; see below.
+
+### Deploy hooks
+
+The Publishing screen lists configured hooks under **Rebuild on another service**.
+With no hooks configured, it shows a link to this section.
 
 Deploy hooks are configured separately as `DEPLOY_HOOKS=name=url,...`; the legacy single
 `DEPLOY_HOOK_URL` is the hook named `default`. An enabled hook whose admin setting is `publish`
