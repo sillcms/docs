@@ -5,7 +5,7 @@ description: "Run the whole CMS on one Docker host with the compose app profile:
 
 Run the whole CMS on one Docker host with the compose `app` profile: PostgreSQL, the Go API/front door and the Astro renderer. Put a TLS reverse proxy in front of the front door and keep every other port private.
 
-Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/1fe5c5dd3affbf91792cf12c6714fc22824b8ac2/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet.
+Sill is in early access; check the [changelog](https://github.com/sillcms/sill/blob/008df32b6002f0eded41aa4314d76e7f3973f89d/CHANGELOG.md) before you upgrade. The admin API listener is private by design; this guide does not expose it on the internet. For one small server with PostgreSQL, the admin and static builds in a single container, use [One container](/guides/one-container/) instead.
 
 ## What runs
 
@@ -48,9 +48,12 @@ POSTGRES_PASSWORD=<one-random-hex-value>
 SESSION_ENCRYPTION_KEY=<another-random-hex-value>
 APP_ENV=production
 SITE_URL=https://cms.example.com
+ADMIN_URL=https://admin.example.com
 ```
 
 Upgrade note: set `SESSION_ENCRYPTION_KEY` before deploying this version, or the server will not start.
+
+`ADMIN_URL` is the public origin where you serve the admin app. Set it also without email: invite and password links point there, including links copied from the admin. Replace `admin.example.com` with that origin.
 
 The defaults run live mode with `PAGE_CACHE=memory`, `PUBLISHERS=cache`, local media under `/data/media` in the `api` container, and a ten MiB upload limit. Optional cache lifetime, public API rate, media, logging, webhook and site identity settings are documented in [Configuration](/reference/configuration/).
 

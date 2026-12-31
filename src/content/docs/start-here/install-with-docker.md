@@ -21,6 +21,8 @@ docker compose --profile app up -d --build
 docker compose ps
 ```
 
+For one small server, [One container](/guides/one-container/) builds a single image that also contains PostgreSQL, the admin and the static-site build tools.
+
 `.env.example` holds safe local values, including `APP_ENV=development`. Every setting is listed in [Configuration](/reference/configuration/).
 
 ## What runs
