@@ -31,7 +31,7 @@ Without `MEDIA_PUBLIC_URL`, every build holds its own copy of the uploads its pa
 
 A deleted upload stays in the older builds until newer ones replace them, and after a switch to live the builds stay on disk until you remove them. A static host may keep earlier deployments reachable at their own addresses, as Cloudflare Pages does, so remove those there when a deleted file must disappear.
 
-With `pages` in `PUBLISHERS`, each successful build is also uploaded to an existing Cloudflare Pages project; see [Publish a static site to Cloudflare Pages](/guides/publish-to-cloudflare-pages/).
+With `pages` in `PUBLISHERS`, each successful build is also uploaded to the connected publishing host; see [Publish a static site to Cloudflare Pages](/guides/publish-to-cloudflare-pages/) or [Publish a static site to Netlify](/guides/publish-to-netlify/).
 
 Draft previews need the live renderer. In static mode the front door answers `/preview/<token>` as the static build would, with the 404 page, and a static export has no preview route. To preview drafts, switch the site to `live` on a host that runs the renderer.
 
@@ -59,6 +59,7 @@ server {
 
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
 
     location /_comments/ { proxy_pass http://127.0.0.1:8080; }
     location /_astro/    { proxy_pass http://127.0.0.1:8080; }
@@ -103,11 +104,12 @@ A theme with a `Search` template of its own shows static search with the `Static
 
 ### Static mode on other hosts
 
-A static export can also be served by another host: a CI build with `OUTPUT=static` triggered by a deploy hook from `DEPLOY_HOOKS` or the legacy `DEPLOY_HOOK_URL`, uploaded to Netlify, Cloudflare Pages or a plain file host. The front door then no longer sees visitors' page requests, so some features depend on the host:
+A static export can also be served by another host: a CI build with `OUTPUT=static` triggered by a deploy hook from `DEPLOY_HOOKS` or the legacy `DEPLOY_HOOK_URL`, uploaded to Netlify, Cloudflare Pages or a plain file host. Sill can also [publish directly to Netlify](/guides/publish-to-netlify/). The front door then no longer sees visitors' page requests, so some features depend on the host:
 
 | Feature | Go front door (static mode) | Netlify | Cloudflare Pages | Plain file host (nginx, S3, GitHub Pages) |
 | --- | --- | --- | --- | --- |
-| Redirects 301, 302, 307 | yes, read from the database, no rebuild | yes, from `_redirects` at build time | yes, from `_redirects` at build time | no, unless you translate `_redirects` into the host's own rules |
+| Redirects 301, 302, 307 | yes, read from the database, no rebuild | 301 and 302; Sill's Netlify upload translates unsupported 307 to 302 | yes, from `_redirects` at build time | no, unless you translate `_redirects` into the host's own rules |
+| Redirects over existing pages | yes | Sill's Netlify upload forces active rules before import fallbacks; a raw export needs this translation | yes | depends on the host's rules |
 | Redirects 410, 451 | yes | no: `_redirects` lists them as comments | no: `_redirects` lists them as comments | no |
 | Redirect hit counts | yes | no | no | no |
 | Other spellings of an address, such as capital letters ([Slugs](/reference/api/#slugs)) | one 301 to the canonical spelling | 404 | 404 | 404 |
