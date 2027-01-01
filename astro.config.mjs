@@ -37,6 +37,7 @@ export default defineConfig({
 						{ slug: 'guides/globals' },
 						{ slug: 'guides/hosting' },
 						{ slug: 'guides/logging' },
+						{ slug: 'guides/monitoring-services' },
 						{ slug: 'guides/mcp' },
 						{ slug: 'guides/media-storage' },
 						{ slug: 'guides/page-sections' },
