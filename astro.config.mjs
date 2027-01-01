@@ -23,6 +23,7 @@ export default defineConfig({
 					label: 'Guides',
 					items: [
 						{ slug: 'guides/admin' },
+						{ slug: 'guides/secure-the-admin' },
 						{ slug: 'guides/ai-policy' },
 						{ slug: 'guides/backups' },
 						{ slug: 'guides/caching-and-publishing' },
